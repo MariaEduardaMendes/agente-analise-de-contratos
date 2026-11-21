@@ -26,8 +26,12 @@ O **Agente 1** é um microsserviço especializado em **Processamento e Extraçã
 ```text
 agent1/
 ├── CLAUDE.md                      # Este arquivo: fonte de verdade e especificações do Agente 1
-├── AGENTS.md                      # Espelho canônico de especificações do Agente 1
-├── main.py                        # Serviço REST FastAPI com BackgroundTasks (/run e /status)
+├── AGENTS.md                      # Contrato formal de papel, comportamento e restrições do Agente 1
+├── TASK.md                        # Catálogo formal de tarefas, inputs, outputs e fallbacks do Agente 1
+├── TOOLS.md                       # Contrato formal Pydantic das tools (@function_tool e @mcp.tool)
+├── main.py                        # Serviço REST FastAPI com BackgroundTasks (/run, /status e /health)
+├── mcp_server.py                  # Servidor MCP FastMCP (@mcp.tool() com schemas Pydantic v2)
+├── seguranca.py                   # Controles anti-Prompt Injection, X-API-Key e redação de erros
 ├── agente_extracao.py             # Agente de extração com OpenAI Agents SDK e Runner.run
 ├── subagente_cadastral.py         # Subagente com isolamento de contexto para homologação de fornecedores
 ├── tools.py                       # Ferramentas determinísticas Python (@function_tool)
@@ -36,6 +40,8 @@ agent1/
 ├── contrato_exemplo.txt           # Minuta de contrato 1 para testes
 ├── contrato_exemplo_2.txt         # Minuta de contrato 2 para validação de extração dinâmica
 ├── test_api.py                    # Suíte de testes automatizados dos endpoints REST
+├── test_mcp_server.py             # Suíte de testes de integração MCP sobre transporte stdio
+├── .mcp.json                      # Configuração isolada de descoberta do servidor MCP do Agente 1
 ├── requirements.txt               # Dependências Python específicas do microsserviço
 ├── .claude/                       # Governança formal: settings.json, hooks, skills e agents
 │   ├── settings.json              # Permissões allow, deny e ask (schema oficial Claude Code)
@@ -60,16 +66,30 @@ agent1/
 O Agente 1 possui três ferramentas determinísticas decoradas com `@function_tool` e tipagem estrita (PEP 484):
 
 1. **`normalizar_prazos_e_datas`**:
-   - *Finalidade:* Converte datas para padrão ISO-8601 (`YYYY-MM-DD`), calcula prazo final de vigência somando meses contratados e calcula dias corridos e prazo de aviso prévio.
+   - *Finalidade:* Converte datas (`DD/MM/AAAA`, `YYYY-MM-DD`, timestamps ISO ou datas por extenso em português com ordinal) para o padrão estrito ISO-8601 (`YYYY-MM-DD`), preserva o dia exato até o último dia válido do mês final via `calendar.monthrange`, computa `dias_corridos_totais` reais e sinaliza `data_fallback_aplicado`.
    - *Assinatura:* `(data_inicio_str: str, meses_vigencia: int, dias_aviso_previo: int = 30) -> str (JSON)`
 
 2. **`extrair_e_validar_tabela_financeira`**:
-   - *Finalidade:* Realiza auditoria matemática estrita: multiplica quantidade de parcelas pelo valor unitário, confronta com o valor total e calcula discrepâncias centésimais.
+   - *Finalidade:* Valida que `valor_total > 0`, `parcelas_qtd >= 1` e `valor_parcela > 0`, multiplica quantidade de parcelas pelo valor unitário, confronta com o valor total, calcula `discrepancia_centavos` como inteiro exato e formata `cronograma_resumo` no padrão monetário brasileiro (`R$ 10.000,00`).
    - *Assinatura:* `(valor_total: float, parcelas_qtd: int, valor_parcela: float, periodicidade: str = "mensal") -> str (JSON)`
 
 3. **`consultar_cadastro_fornecedor`**:
    - *Finalidade:* Consulta a fonte de dados estruturada corporativa em banco relacional (`cadastro_fornecedores`) para recuperar situação cadastral, score de compliance e limite de alçada homologado.
    - *Assinatura:* `(cnpj_cpf: str) -> str (JSON)`
+
+### 3.1. Servidor MCP (FastMCP — `mcp_server.py`)
+
+O Agente 1 expõe suas três ferramentas determinísticas via **Model Context Protocol (MCP)** usando `FastMCP(name="agente1-extracao-contratos", strict_input_validation=True)` com contratos formais de entrada e saída em **Pydantic v2**:
+
+| Tool `@mcp.tool()` | Schema de Entrada | Schema de Saída | Regra de Negócio Base |
+| :--- | :--- | :--- | :--- |
+| `normalizar_prazos_e_datas` | `NormalizarPrazosInput` | `NormalizarPrazosOutput` | `tools.normalizar_prazos_e_datas_fn` |
+| `extrair_e_validar_tabela_financeira` | `ValidarTabelaFinanceiraInput` | `ValidarTabelaFinanceiraOutput` | `tools.extrair_e_validar_tabela_financeira_fn` |
+| `consultar_cadastro_fornecedor` | `ConsultarFornecedorInput` | `ConsultarFornecedorOutput` | `tools.consultar_cadastro_fornecedor_fn` |
+
+- **Transportes suportados:** `stdio` (padrão via [`./.mcp.json`](./.mcp.json)) e `streamable-http` / `sse` (porta padrão `8011`, endpoint `/mcp`).
+- **Isolamento de stream `stdio`:** Todo output diagnóstico (`print`) durante imports e chamadas `*_fn` é redirecionado para `sys.stderr` (`contextlib.redirect_stdout(sys.stderr)`), mantendo `stdout` exclusivo para JSON-RPC.
+- **Documentação completa do contrato:** Ver [`../integration/contrato_mcp.md`](../integration/contrato_mcp.md).
 
 ---
 
@@ -128,8 +148,8 @@ Consulta o progresso e o resultado da extração.
         "valor_parcela_brl": 10000.0,
         "periodicidade": "mensal",
         "soma_consistente": true,
-        "discrepancia_centavos": 0.0,
-        "cronograma_resumo": "12 parcelas de R$ 10,000.00 (mensal)"
+        "discrepancia_centavos": 0,
+        "cronograma_resumo": "12 parcelas de R$ 10.000,00 (mensal)"
       },
       "vigencia": {
         "data_inicio_iso": "2026-01-15",
@@ -183,6 +203,15 @@ Consulta o progresso e o resultado da extração.
   ```bash
   python test_api.py
   ```
+- **Executar o Servidor MCP (`stdio` padrão ou `streamable-http` na porta `8011`):**
+  ```bash
+  python mcp_server.py
+  python mcp_server.py --transport streamable-http --host 127.0.0.1 --port 8011
+  ```
+- **Executar a Suíte de Testes Reais do Protocolo MCP (`stdio`):**
+  ```bash
+  python test_mcp_server.py
+  ```
 - **Acessar Documentação Interativa:**
   Swagger UI em `http://localhost:8001/docs` e Redoc em `http://localhost:8001/redoc`.
 
@@ -194,15 +223,15 @@ A especificação formal do Claude Code dentro do diretório `agent1/` é regida
 
 ### 7.1. Decisões de Permissão (Permissions Engine)
 - **`allow` (Execução Autônoma):**
-  - Leitura e busca de arquivos (`Read(*)`, `Glob(*)`, `Grep(*)`), inspeção de versionamento (`Bash(git status*)`, `Bash(git diff*)`) e execução de testes internos (`Bash(python test_api.py*)`, `Bash(python agente_extracao.py*)`, `Bash(python demo_memoria_rag.py*)`, `Bash(python pipeline_raciocinio.py*)`, `Bash(python subagente_cadastral.py*)`).
+  - Leitura e busca de arquivos (`Read(*)`, `Glob(*)`, `Grep(*)`), inspeção de versionamento (`Bash(git status*)`, `Bash(git diff*)`) e execução de testes e servidor MCP internos (`Bash(python test_api.py*)`, `Bash(python agente_extracao.py*)`, `Bash(python demo_memoria_rag.py*)`, `Bash(python pipeline_raciocinio.py*)`, `Bash(python subagente_cadastral.py*)`, `Bash(python test_mcp_server.py*)`, `Bash(python mcp_server.py*)`).
   - *Justificativa:* Viabiliza diagnóstico e validação autônoma rápida sem atrito operacional desnecessário.
 - **`deny` (Bloqueio Irrevogável):**
-  - Leitura, escrita ou edição de arquivos de credenciais e segredos (`Read(.env*)`, `Edit(.env*)`, `Write(.env*)`).
-  - Tentativas de escrita ou edição no diretório do Agente 2 (`Edit(../agent2/**)`, `Write(../agent2/**)`, `Edit(**/agent2/**)`, `Write(**/agent2/**)`, `Bash(*agent2*)`).
+  - Leitura ou edição de arquivos de credenciais e segredos (`Read(.env*)`, `Edit(.env*)`).
+  - Tentativas de edição no diretório do Agente 2 (`Edit(../agent2/**)`, `Edit(**/agent2/**)`, `Bash(*agent2*)`).
   - Comandos destrutivos de terminal (`Bash(rm -rf *)`, `Bash(del /f /q *)`, `Bash(git push --force*)`, `Bash(*DROP TABLE*)`).
-  - *Justificativa:* Proteção estrita do isolamento entre microsserviços e salvaguarda contra perda de dados ou vazamento de credenciais.
+  - *Justificativa:* Proteção estrita do isolamento entre microsserviços e salvaguarda contra perda de dados ou vazamento de credenciais (usando a sintaxe oficial `Edit(...)`, que cobre todas as ferramentas de escrita sem gerar warnings no `claude doctor`).
 - **`ask` (Exigência de Confirmação Humana):**
-  - Alterações no schema central de saída (`Edit(models.py)`, `Write(models.py)`), persistência vetorial/relacional (`Edit(memoria_rag.py)`, `Write(memoria_rag.py)`), camada HTTP (`Edit(main.py)`, `Write(main.py)`), instalação de novos pacotes (`Bash(pip install*)`) e push remoto (`Bash(git push*)`).
+  - Alterações no schema central de saída (`Edit(models.py)`), persistência vetorial/relacional (`Edit(memoria_rag.py)`), camada HTTP (`Edit(main.py)`), contrato/servidor MCP (`Edit(mcp_server.py)`), módulo de segurança (`Edit(seguranca.py)`), instalação de novos pacotes (`Bash(pip install*)`) e push remoto (`Bash(git push*)`).
   - *Justificativa:* Evita breaking changes em contratos de integração consumidos pelo n8n.
 
 ### 7.2. Hooks Automatizados e Verificáveis
@@ -237,21 +266,38 @@ Neste ciclo (TP4), o Agente 1 consolidou as seguintes decisões técnicas fundam
 
 ---
 
-## 9. Mapeamento de Requisitos do Projeto vs. Funcionalidades Implementadas
+## 9. Evolução e Aprimoramentos no TP5 (Revisão com Claude Code)
+
+Com base na execução real da suíte do TP4 (`evidencia_testes_endpoints.json`, execuções do n8n e sessão do Claude Code dentro de `agent1/`), os seguintes aprimoramentos foram aplicados neste agente:
+
+| Comportamento Observado nos Testes | Alteração Aplicada | Arquivo / Função | Resultado Esperado |
+| :--- | :--- | :--- | :--- |
+| `data_inicio_iso` / `data_fim_calculada_iso` devolvidos pelo LLM com timestamp completo (`T00:00:00-03:00`) ou fallback silencioso ao receber datas por extenso em português (`1º de setembro de 2026`). | Criado parser `_parse_data_flexivel` para datas ISO, timestamps, `DD/MM/AAAA` e datas por extenso PT-BR com ordinal/acentos, além do flag `data_fallback_aplicado` e validador `validar_data_iso_estrita` no schema Pydantic. | `tools.py` (`_parse_data_flexivel`, `normalizar_prazos_e_datas_fn`), `models.py` (`PeriodoVigencia`) | Datas normalizadas estritamente em `YYYY-MM-DD` sem fallback indevido. |
+| Truncamento artificial `min(data_obj.day, 28)` encurtava vigências que terminam nos dias 29–31 e divergia de `dias_corridos_totais` calculados mentalmente pelo LLM (`183` vs `181` dias). | Substituído `min(day, 28)` pelo último dia real do mês via `calendar.monthrange(ano_fim, mes_fim)[1]`, configurado `ModelSettings(tool_choice="required")` (`max_turns=5`, `timeout_s=55.0`), reforçado prompt e adicionado `@model_validator reconciliar_dias_corridos`. | `tools.py` (`normalizar_prazos_e_datas_fn`), `models.py` (`PeriodoVigencia`), `agente_extracao.py` | Cálculo de dias corridos 100% fiel ao calendário real, chamada obrigatória das tools e invariante no modelo. |
+| Campo `papel` das partes ocasionalmente retornado em minúsculas (`"contratante"` / `"contratada"`). | Adicionado validador `normalizar_papel` em `ParteContratante` e exigência explícita em maiúsculas no prompt do extrator. | `models.py` (`ParteContratante`), `agente_extracao.py` (`PROMPT_SISTEMA_AGENTE_EXTRATOR`) | Padronização garantida em `"CONTRATANTE"` e `"CONTRATADA"`. |
+| `extrair_e_validar_tabela_financeira` aceitava parâmetros `<= 0` e formatava `cronograma_resumo` no padrão US (`R$ 10,000.00`). | Adicionadas guardas para `valor_total > 0`, `parcelas_qtd >= 1` e `valor_parcela > 0`, helper `_formatar_brl`, `discrepancia_centavos` inteira exata, `@model_validator reconciliar_consistencia_financeira` em `CronogramaFinanceiro` e limites `ge`/`le` em `FornecedorHomologadoInfo` (além de remoção de código morto em `tools.py`). | `tools.py` (`extrair_e_validar_tabela_financeira_fn`, `_formatar_brl`), `models.py` (`CronogramaFinanceiro`, `FornecedorHomologadoInfo`, `ClausulaPenal`) | Rejeição antecipada de entradas inválidas, invariante matemática no modelo e saída monetária em PT-BR. |
+| Execuções concorrentes no `POST /run` travavam chamadas simultâneas a `Runner.run_sync`, subagente cadastral não impunha `tool_choice="required"` e o sub-workflow `IT2Helo3G5z3dBTE` precisava de `task_id` autônomo. | Serialização segura com `_LOCK_RUNNER` / `_LOCK_SUBAGENTE` + timeout rígido (`55s` agente / `40s` subagente) com `ModelSettings(tool_choice="required")`, e suporte a `demo-subworkflow-*` em `GET /status/{task_id}`. | `agente_extracao.py`, `subagente_cadastral.py`, `main.py` | Execução concorrente resiliente no n8n, invocação garantida das tools e sub-workflow testável isoladamente. |
+| Warnings do `claude doctor` sobre regras `Write(...)` redundantes em `.claude/settings.json`. | Removidas regras `Write(...)`, mantendo exclusivamente `Edit(...)` nas listas `deny` e `ask`. | `.claude/settings.json` | Zero warnings na validação formal do Claude Code. |
+
+---
+
+## 10. Mapeamento de Requisitos do Projeto vs. Funcionalidades Implementadas
 
 A tabela abaixo estabelece a matriz de rastreabilidade entre os requisitos de projeto e a arquitetura concreta do Agente 1:
 
 | Requisito do Projeto | Componente / Arquivo no Agente 1 | Descrição da Implementação | Status |
 | :--- | :--- | :--- | :---: |
-| **Ingestão Documental Flexível** | `main.py` (`POST /run`) | Endpoint REST que recebe texto bruto de contratos via payload JSON. | Concluído |
-| **Extração Tipada e Dinâmica** | `agente_extracao.py`, `models.py` | Extração via `Agent` com Pydantic v2 (`DadosContratoExtraido`), variando conforme a minuta analisada. | Concluído |
-| **Normalização Temporal** | `tools.py` (`normalizar_prazos_e_datas`) | Conversão de datas para ISO-8601, cálculo de vigência em meses e dias corridos. | Concluído |
-| **Validação Financeira Estrita** | `tools.py` (`extrair_e_validar_tabela_financeira`) | Auditoria matemática de parcelas vs. valor total com cálculo de discrepância centesimal. | Concluído |
+| **Ingestão Documental Flexível** | `main.py` (`POST /run`, `GET /status/{task_id}`) | Endpoint REST assíncrono com suporte a `demo-subworkflow-*` para teste isolado de polling. | Concluído |
+| **Extração Tipada e Dinâmica** | `agente_extracao.py`, `models.py` | Extração via `Agent` (`Runner.run` com lock e timeout) e Pydantic v2 com invariantes de data, papel e vigência. | Concluído |
+| **Normalização Temporal** | `tools.py` (`normalizar_prazos_e_datas`) | Parser PT-BR/ISO flexível, fim de mês real via `calendar.monthrange` e `YYYY-MM-DD` estrito. | Concluído |
+| **Validação Financeira Estrita** | `tools.py` (`extrair_e_validar_tabela_financeira`) | Auditoria matemática com validação de positivos, discrepância inteira em centavos e formato BRL. | Concluído |
 | **Fonte Estruturada de Negócio** | `memoria_rag.py` (`cadastro_fornecedores`) | Tabela relacional SQLite com CNPJs, scores de compliance e limites de alçada homologados. | Concluído |
 | **Memória de Sessão e RAG** | `memoria_rag.py`, `demo_memoria_rag.py` | Persistência multi-turno de histórico em banco e busca semântica em precedentes (`rag_documentos`). | Concluído |
 | **Raciocínio Encadeado** | `pipeline_raciocinio.py` | Execução encadeada *Least-to-Most* e *Chain-of-Thought* para síntese jurídica. | Concluído |
 | **Subagente Especializado** | `subagente_cadastral.py`, `subagents/` | Subagente com contexto isolado para diligência cadastral e emissão de `FornecedorHomologadoInfo`. | Concluído |
 | **Skill Reutilizável** | `skills/validacao-financeira-contratual/` | Especificação formal YAML de procedimentos para auditoria de cronogramas econômicos. | Concluído |
-| **Governança Claude Code** | `.claude/settings.json`, `.claude/hooks/` | Permissões estritas (`allow`, `deny`, `ask`) e hooks `PreToolUse` (fronteira) e `PostToolUse` (sintaxe). | Concluído |
-| **Orquestração n8n** | `workflows/workflow_tp4_orquestrador_completo.json` | Ciclo assíncrono de submissão, polling e merge em pipeline desacoplado no n8n. | Concluído |
+| **Governança Claude Code** | `.claude/settings.json`, `.claude/hooks/` | Permissões estritas (`allow`, `deny`, `ask` sem warnings) e hooks `PreToolUse` (fronteira) e `PostToolUse` (sintaxe). | Concluído |
+| **Orquestração n8n** | `workflows/workflow_tp4_orquestrador_completo.json`, `workflows/workflow_tp5_orquestrador_producao.json` | Ciclo assíncrono de submissão, polling, error handler e regressão nativa no n8n. | Concluído |
+| **Exposição via Protocolo MCP** | `mcp_server.py`, `.mcp.json`, `test_mcp_server.py` | Servidor FastMCP (`agente1-extracao-contratos`) com 3 tools `@mcp.tool()`, `ToolAnnotations` read-only e 6 schemas Pydantic v2. | Concluído |
+| **Segurança e Contratos Formais** | `seguranca.py`, `AGENTS.md`, `TASK.md`, `TOOLS.md` | Anti-Prompt Injection, `X-API-Key`, redação de erros e tríade formal independente de contratos. | Concluído |
 

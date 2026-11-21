@@ -12,7 +12,6 @@
     "deny": [
       "Read(.env*)",
       "Edit(.env*)",
-      "Write(.env*)",
       "Bash(rm -rf *)",
       "Bash(del /f /q *)",
       "Bash(git push --force*)",

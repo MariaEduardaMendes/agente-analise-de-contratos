@@ -5,6 +5,7 @@ valores numéricos positivos, formato de documentos e consistência matemática.
 """
 
 import re
+from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -23,6 +24,14 @@ class ParteContratante(BaseModel):
             raise ValueError(f"Documento inválido: {v}. Deve possuir 11 dígitos (CPF) ou 14 dígitos (CNPJ).")
         return v
 
+    @field_validator("papel")
+    @classmethod
+    def normalizar_papel(cls, v: str) -> str:
+        papel_norm = (v or "").strip().upper()
+        if papel_norm not in ("CONTRATANTE", "CONTRATADA"):
+            raise ValueError(f"Papel inválido: '{v}'. Valores aceitos: CONTRATANTE ou CONTRATADA.")
+        return papel_norm
+
 
 class ParcelaCronograma(BaseModel):
     """Detalhamento de cada parcela do cronograma financeiro."""
@@ -35,11 +44,11 @@ class CronogramaFinanceiro(BaseModel):
     """Estrutura financeira validada pela tool de tabela financeira."""
     moeda: str = Field("BRL", description="Moeda contratada")
     valor_total_brl: float = Field(..., description="Valor global do contrato em Reais")
-    parcelas_quantidade: int = Field(..., description="Número total de parcelas")
+    parcelas_quantidade: int = Field(..., ge=1, description="Número total de parcelas (>= 1)")
     valor_parcela_brl: float = Field(..., description="Valor unitário de cada parcela")
     periodicidade: str = Field("mensal", description="Periodicidade do parcelamento")
     soma_consistente: bool = Field(..., description="Indica se a soma das parcelas confere com o valor global")
-    discrepancia_centavos: float = Field(0.0, description="Diferença em centavos por arredondamento")
+    discrepancia_centavos: float = Field(0.0, ge=0.0, description="Diferença em centavos por arredondamento")
     cronograma_resumo: str = Field(..., description="Resumo descritivo das condições de pagamento")
 
     @field_validator("valor_total_brl", "valor_parcela_brl")
@@ -49,20 +58,57 @@ class CronogramaFinanceiro(BaseModel):
             raise ValueError("Valores financeiros contratuais devem ser estritamente positivos.")
         return v
 
+    @model_validator(mode="after")
+    def reconciliar_consistencia_financeira(self):
+        soma_calculada = round(self.parcelas_quantidade * self.valor_parcela_brl, 2)
+        total_arredondado = round(self.valor_total_brl, 2)
+        diff_centavos = int(round(abs(total_arredondado - soma_calculada) * 100))
+        self.discrepancia_centavos = diff_centavos
+        self.soma_consistente = diff_centavos <= 5
+        return self
+
 
 class PeriodoVigencia(BaseModel):
     """Prazos e datas normalizadas pela tool de normalização temporal."""
-    data_inicio_iso: str = Field(..., description="Data inicial no formato ISO-8601 (YYYY-MM-DD)")
-    data_fim_calculada_iso: str = Field(..., description="Data final calculada no formato ISO-8601 (YYYY-MM-DD)")
-    vigencia_meses: int = Field(..., description="Duração formal do contrato em meses")
-    dias_corridos_totais: int = Field(..., description="Total de dias corridos computados no período")
-    aviso_previo_dias: int = Field(30, description="Dias exigidos de antecedência para aviso de rescisão")
+    data_inicio_iso: str = Field(..., description="Data inicial no formato ISO-8601 estrito (YYYY-MM-DD)")
+    data_fim_calculada_iso: str = Field(..., description="Data final calculada no formato ISO-8601 estrito (YYYY-MM-DD)")
+    vigencia_meses: int = Field(..., ge=1, description="Duração formal do contrato em meses (>= 1)")
+    dias_corridos_totais: int = Field(..., ge=1, description="Total de dias corridos computados no período")
+    aviso_previo_dias: int = Field(30, ge=0, description="Dias exigidos de antecedência para aviso de rescisão")
     vigencia_formatada: str = Field(..., description="Descrição amigável do intervalo temporal")
+
+    @field_validator("data_inicio_iso", "data_fim_calculada_iso")
+    @classmethod
+    def validar_data_iso_estrita(cls, v: str) -> str:
+        texto = (v or "").strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}[Tt\s]", texto):
+            texto = texto[:10]
+        try:
+            datetime.strptime(texto, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError(f"Data '{v}' deve seguir estritamente o formato ISO YYYY-MM-DD.") from exc
+        return texto
+
+    @model_validator(mode="after")
+    def reconciliar_dias_corridos(self):
+        dt_ini = datetime.strptime(self.data_inicio_iso, "%Y-%m-%d")
+        dt_fim = datetime.strptime(self.data_fim_calculada_iso, "%Y-%m-%d")
+        if dt_fim < dt_ini:
+            raise ValueError(
+                f"data_fim_calculada_iso ({self.data_fim_calculada_iso}) não pode ser anterior a "
+                f"data_inicio_iso ({self.data_inicio_iso})."
+            )
+        dias_exatos = (dt_fim - dt_ini).days
+        if self.dias_corridos_totais != dias_exatos:
+            self.dias_corridos_totais = dias_exatos
+        return self
 
 
 class ClausulaPenal(BaseModel):
     """Extração factual das penalidades e multas contratuais."""
-    percentual_multa_rescisoria: float = Field(..., description="Percentual estipulado para rescisão imotivada")
+    percentual_multa_rescisoria: float = Field(
+        ..., ge=0.0, le=100.0, description="Percentual estipulado para rescisão imotivada (0 a 100%)"
+    )
     base_calculo: str = Field(..., description="Base sobre a qual incide a multa (ex: saldo remanescente, valor global)")
     gatilho_aplicacao: str = Field(..., description="Condição de aplicação (ex: rescisao_sem_justa_causa)")
 
@@ -72,8 +118,8 @@ class FornecedorHomologadoInfo(BaseModel):
     cnpj: str = Field(..., description="CNPJ cadastrado")
     razao_social: str = Field(..., description="Razão social oficial homologada")
     situacao_cadastral: str = Field("ATIVA", description="Situação cadastral (ATIVA, SUSPENSA, INAPTA)")
-    score_compliance: float = Field(..., description="Score histórico de compliance corporativo (0 a 100)")
-    limite_alcada_brl: float = Field(..., description="Limite financeiro de alçada aprovado para o fornecedor")
+    score_compliance: float = Field(..., ge=0.0, le=100.0, description="Score histórico de compliance corporativo (0 a 100)")
+    limite_alcada_brl: float = Field(..., ge=0.0, description="Limite financeiro de alçada aprovado para o fornecedor")
     categoria_risco: str = Field(..., description="Classificação corporativa de risco (BAIXO, MEDIO, ALTO)")
     restricoes_juridicas: Optional[str] = Field(None, description="Histórico ou restrições registradas no CEIS/CNJ")
 

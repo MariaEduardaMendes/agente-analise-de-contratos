@@ -1,4 +1,4 @@
-# Orquestrador n8n Multi-Agentes — Análise e Auditoria de Contratos (TP4)
+# Orquestrador n8n Multi-Agentes — Análise e Auditoria de Contratos (TP4 & TP5)
 
 Este diretório contém o workflow completo de orquestração assíncrona entre o **Agente 1 (Extrator e Normalizador)** e o **Agente 2 (Auditor de Risco e Conformidade)**, construído para a plataforma **n8n**.
 
@@ -140,6 +140,8 @@ O arquivo [`subworkflow_polling_assincrono.json`](./subworkflow_polling_assincro
    - Se `status == "error"` ou `tentativa_atual >= max_tentativas`: encerra o ciclo imediatamente retornando `{ sucesso: false, status: "error", motivo: "ERRO_EXECUCAO_AGENTE" | "TIMEOUT_POLLING_EXCEDIDO" }`.
    - Caso contrário: retorna o item consolidado para `Incrementar Tentativa`, prosseguindo para a próxima iteração.
 
+![Execução do Sub-workflow Reutilizável de Polling Assíncrono no n8n](../docs/screenshots/n8n_subworkflow_polling_executado.jpg)
+
 ---
 
 ## 4. Como Importar e Executar no n8n
@@ -160,7 +162,20 @@ O arquivo [`subworkflow_polling_assincrono.json`](./subworkflow_polling_assincro
 
 ---
 
-## 5. Evidência de Execução Real Registrada
+## 5. Operacionalização para Produção e Evidência Real no n8n (TP5)
 
-A execução ponta a ponta do ciclo assíncrono completo foi validada com os modelos reais e gravada no arquivo:
+No **TP5**, o pipeline foi operacionalizado para ambiente produtivo com observabilidade, separação de configuração/secrets e execução automatizada diretamente no motor real do n8n (`v2.47.7`):
+
+- **Workflow Orquestrador de Produção:** [`workflow_tp5_orquestrador_producao.json`](./workflow_tp5_orquestrador_producao.json) — Webhook POST (`/webhook/tp5-analise-contrato`), autenticação `httpHeaderAuth` (`X-API-Key`), leitura de URLs e timeouts via `$env`, retries HTTP (`3x`), limites de tentativas no polling e fallback determinístico na saída de erro do `AI Agent`.
+- **Error Workflow Dedicado (`Error Trigger`):** [`workflow_tp5_error_handler.json`](./workflow_tp5_error_handler.json) — captura automaticamente falhas em qualquer dos dois agentes, redacta eventuais tokens, classifica severidade/origem e roteia alertas para `$env.N8N_ALERT_WEBHOOK_URL`.
+- **Gestão de Variáveis e Secrets:** [`n8n_variables_secrets.env.example`](./n8n_variables_secrets.env.example) e [`fallback_e_gestao_falhas.md`](./fallback_e_gestao_falhas.md).
+- **Testes Regressivos Reais e Evidência Nativa do n8n:** [`test_regressao_n8n_tp5.py`](./test_regressao_n8n_tp5.py) dispara os **4 cenários regressivos** via Webhook real no n8n e grava o trace nativo extraído das execuções reais do n8n em [`evidencia_execucao_n8n_tp5.json`](./evidencia_execucao_n8n_tp5.json) e [`../evaluation/evidencia_testes_regressivos_tp5.json`](../evaluation/evidencia_testes_regressivos_tp5.json).
+
+![Execução do Workflow Orquestrador de Produção TP5 no n8n](../docs/screenshots/n8n_tp5_orquestrador_executado.jpg)
+
+![Execução do Error Workflow TP5 (Error Trigger) no n8n](../docs/screenshots/n8n_tp5_error_workflow_executado.jpg)
+
+### Evidência Histórica do TP4
 👉 [`evidencia_execucao_orquestrador_tp4.json`](./evidencia_execucao_orquestrador_tp4.json)
+
+![Execução completa do Workflow Orquestrador TP4 no n8n](../docs/screenshots/n8n_tp4_orquestrador_executado.jpg)

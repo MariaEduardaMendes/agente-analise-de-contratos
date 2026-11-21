@@ -3,25 +3,24 @@
 **Projeto de Bloco — Desenvolvimento de Agentes Inteligentes**  
 **Autora:** Maria Eduarda Mendes  
 **Repositório Oficial no GitHub:** [https://github.com/MariaEduardaMendes/agente-analise-de-contratos](https://github.com/MariaEduardaMendes/agente-analise-de-contratos)  
-**Vídeo de Demonstração (YouTube — TP4):** [https://youtu.be/Jq7_SBp8xps](https://youtu.be/Jq7_SBp8xps)  
-**Versão:** TP4 Consolidado — Orquestração Assíncrona no n8n, Governança com Permissões e Hooks, Skills, Subagentes com Isolamento de Contexto e Pipeline Integrado  
-**Data:** 10/11/2026  
-**Status:** Implementado, Testado com Modelos Reais e Homologado  
+**Versão:** TP5 Consolidado — Refinamento por Agente, FastMCP, Segurança OWASP, Operacionalização n8n, Contratos Independentes e Retrospectiva Técnica (Pronto para Apresentação Final)  
+**Data:** 21/11/2026  
+**Status:** Implementado, Auditado, Testado com Serviços Reais (n8n v2.47.7 + FastMCP + Suítes Adversariais) e Homologado  
 
 ---
 
-## 🧭 1. Visão Geral da Arquitetura e Evolução Histórica (TP1 ➔ TP2 ➔ TP3 ➔ TP4)
+## 🧭 1. Visão Geral da Arquitetura e Evolução Histórica (TP1 ➔ TP2 ➔ TP3 ➔ TP4 ➔ TP5)
 
 O projeto de análise e auditoria inteligente de contratos foi estruturado em um ciclo evolutivo rigoroso:
 
 ```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│       TP1       │ ──> │       TP2       │ ──> │       TP3       │ ──> │       TP4       │
-│  Script Python  │     │  Agente com     │     │  Dois Microsser-│     │  Orquestração   │
-│  Básico e Extra-│     │  Tools, CoT, RAG│     │  viços REST,    │     │  n8n Completa,  │
-│  ção em Texto   │     │  e Pydantic v2  │     │  CLAUDE.md por  │     │  Agent Node,    │
-│  Livre          │     │  (Runner.run)   │     │  Agente e n8n   │     │  Hooks e Skills │
-└─────────────────┘     └─────────────────┘     └─────────────────┘     └─────────────────┘
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│       TP1       │ ──> │       TP2       │ ──> │       TP3       │ ──> │       TP4       │ ──> │       TP5       │
+│  Script Python  │     │  Agente com     │     │  Dois Microsser-│     │  Orquestração   │     │  MCP, Segurança,│
+│  Básico e Extra-│     │  Tools, CoT, RAG│     │  viços REST,    │     │  n8n Completa,  │     │  Error Trigger, │
+│  ção em Texto   │     │  e Pydantic v2  │     │  CLAUDE.md por  │     │  Agent Node,    │     │  Tríades e      │
+│  Livre          │     │  (Runner.run)   │     │  Agente e n8n   │     │  Hooks e Skills │     │  Retrospectiva  │
+└─────────────────┘     └─────────────────┘     └─────────────────┘     └─────────────────┘     └─────────────────┘
 ```
 
 1. **Fase TP1 (Componente Inicial):** Script Python elementar que consumia minutas contratuais e produzia JSONs simples, sujeito a alucinações de cálculo e vigência temporal relativa.
@@ -43,6 +42,12 @@ O projeto de análise e auditoria inteligente de contratos foi estruturado em um
    - **Governança Formal do Claude Code:** Configuração de `settings.json` com regras de permissão (`allow`, `deny`, `ask`) e hooks automatizados (`PreToolUse` e `PostToolUse`) para proteção de fronteiras entre microsserviços e integridade sintática.
    - **Skills e Subagentes Especializados:** Extração de capacidades em arquivos `SKILL.md` padronizados e criação de subagentes com isolamento estrito de contexto (`validador-cadastral-fornecedor` e `auditor-clausulas-penais`).
    - **Fontes de Verdade Canônicas:** Atualização sincronizada de `CLAUDE.md` e `AGENTS.md` com matriz de rastreabilidade completa.
+5. **Fase TP5 (Refinamento por Agente, FastMCP, Segurança OWASP, Produção n8n, Contratos Formais e Retrospectiva):**
+   - **Refinamento Individual via Claude Code (`docs/aprimoramentos_agentes_tp5.md`):** Imposição de `ModelSettings(tool_choice="required")`, parsing flexível de datas PT-BR (`_parse_data_flexivel` + `calendar.monthrange`), padrão `RelatorioAuditoriaBrutoLLM` com reconciliação matemática determinística e alinhamento da política `POL-COMPLIANCE-2026-V2`.
+   - **Servidores FastMCP (`agent1/mcp_server.py` e `agent2/mcp_server.py`):** Exposição formal das ferramentas via protocolo MCP (`fastmcp 4.2.4` / `mcp 2.3.0`) com schemas Pydantic v2, `strict_input_validation=True`, `ToolAnnotations` somente leitura e transportes `stdio` e `streamable-http` (`:8011` / `:8012`).
+   - **Qualidade, Segurança e Mitigação OWASP (`seguranca.py`):** Controles contra Prompt Injection direto e indireto (`OWASP LLM01`), autenticação `X-API-Key` em tempo constante + redação de tokens (`OWASP API2/LLM06`), proteção contra Tool Poisoning (`OWASP LLM07`) e checklist formal com 12 critérios (`10/12 APROVADOS`, `2/12 PARCIAIS`).
+   - **Operacionalização n8n em Produção:** Workflows `wfOrqTp5Contratos01` e `wfErrTp5Contratos01` (`Error Trigger`), gestão de variáveis via `$env` e segredos via Credentials Vault, fallback determinístico no `AI Agent Node` e 4 cenários regressivos reais na engine n8n `v2.47.7` (`executionId 29..33`).
+   - **Tríades Contratuais Independentes e Retrospectiva:** Especificação isolada em `agent1/{AGENTS,TASK,TOOLS}.md` e `agent2/{AGENTS,TASK,TOOLS}.md` (sem contrato unificado na raiz) e consolidação da retrospectiva técnica TP1→TP5 (`docs/retrospectiva_tecnica_tp1_tp5.md`).
 
 ---
 
@@ -453,6 +458,8 @@ O pipeline foi exportado e está versionado em [`workflows/workflow_tp4_orquestr
 [Dossiê Executivo Homologado] (Parecer Conclusivo para a Diretoria)
 ```
 
+![Execução completa do Workflow Orquestrador TP4 no n8n](docs/screenshots/n8n_tp4_orquestrador_executado.jpg)
+
 ### 8.1 Fases do Ciclo Assíncrono no n8n
 
 1. **Submissão Inicial Não-Bloqueante:** O nó HTTP dispara `POST /run` para o Agente 1 (Porta 8001), recebendo `202 Accepted` imediato contendo `task_id` e `status: "pending"`.
@@ -483,6 +490,8 @@ Componente modular e independente projetado para ser invocado isoladamente via n
 - **Entrada:** `{ "endpoint_status": "http://127.0.0.1:8001/status/", "task_id": "...", "intervalo_segundos": 2, "max_tentativas": 30 }`.
 - **Máquina de Estados Resiliente:** Os nós `Incrementar Tentativa` e `Consolidar Estado do Polling` preservam `endpoint_status`, `tentativa_atual` e `max_tentativas` a cada iteração do loop HTTP, encerrando com erro tipado caso o agente retorne `status: "error"` (`ERRO_EXECUCAO_AGENTE`) ou atinja o limite de tentativas (`TIMEOUT_POLLING_EXCEDIDO`).
 - **Benefício:** Elimina duplicação de lógica entre microsserviços, permitindo que qualquer agente adote o mesmo padrão de espera.
+
+![Execução do Sub-workflow Reutilizável de Polling Assíncrono no n8n](docs/screenshots/n8n_subworkflow_polling_executado.jpg)
 
 ---
 
@@ -631,5 +640,47 @@ A execução ponta a ponta do ciclo assíncrono multi-agente foi registrada no a
 | **agent1/: settings.json, SKILL.md, CLAUDE.md/AGENTS.md** | [`agent1/`](agent1/) | ✅ Configurado e Testado |
 | **agent2/: CLAUDE.md/AGENTS.md e configurações específicas** | [`agent2/`](agent2/) | ✅ Configurado e Testado |
 | **workflows/: workflow principal e sub-workflow n8n em JSON** | [`workflows/`](workflows/) | ✅ Exportados e Validados |
-| **Vídeo de Demonstração (YouTube — TP4)** | [https://youtu.be/Jq7_SBp8xps](https://youtu.be/Jq7_SBp8xps) | ✅ Gravado e Publicado |
+
+---
+
+## 🚀 16. Consolidação Final do TP5 e Retrospectiva Técnica (Prontidão para Apresentação Final)
+
+No **TP5**, o foco deixou de ser apenas construção e integração para consolidar **qualidade, segurança, contratos formais e maturidade operacional** rumo à Apresentação Final.
+
+### 16.1. As Quatro Dimensões Entregues no TP5
+
+1. **Refinamento Individual por Agente com Claude Code ([`docs/aprimoramentos_agentes_tp5.md`](docs/aprimoramentos_agentes_tp5.md)):**
+   - **Agente 1 (`agent1/`):** `_parse_data_flexivel` para extenso PT-BR com ordinais e timestamps ISO-8601, calendário exato via `calendar.monthrange` (removendo truncamento `min(day, 28)`), formatação BRL (`_formatar_brl`), guardas `<= 0`, `ParteContratante.normalizar_papel`, `ModelSettings(tool_choice="required")` e locks/timeouts no subagente cadastral.
+   - **Agente 2 (`agent2/`):** Política `POL-COMPLIANCE-2026-V2` completa (3 faixas de multa, vigência máxima de 24 meses, alçada do fornecedor e escalonamento para risco `ALTO`), padrão `RelatorioAuditoriaBrutoLLM` + reconciliação matemática determinística em `RelatorioConformidade` e eliminação de duplicações no fallback de `subagente_penalidades.py`.
+   - **Governança Claude Code (`v2.1.304`):** `claude.cmd doctor` retorna `RC=0` sem warnings na raiz, `agent1/` e `agent2/`.
+
+2. **Servidores MCP com FastMCP e Pydantic v2 ([`integration/contrato_mcp.md`](integration/contrato_mcp.md)):**
+   - Exposição dual sem violar o desacoplamento: `agent1/mcp_server.py` (`agente1-extracao-contratos`, 3 `@mcp.tool()`, 6 schemas Pydantic v2, porta HTTP `:8011`) e `agent2/mcp_server.py` (`agente2-compliance-risco`, 2 `@mcp.tool()`, 3 schemas Pydantic v2, porta HTTP `:8012`), ambos com `strict_input_validation=True`, `ToolAnnotations` somente leitura e `redirect_stdout(sys.stderr)`.
+   - Validados por [`agent1/test_mcp_server.py`](agent1/test_mcp_server.py), [`agent2/test_mcp_server.py`](agent2/test_mcp_server.py) e [`scripts/gerar_evidencia_mcp_tp5.py`](scripts/gerar_evidencia_mcp_tp5.py) (`stdio` + `streamable-http` `:8012`), com evidência registrada em [`evaluation/evidencia_mcp_servers_tp5.json`](evaluation/evidencia_mcp_servers_tp5.json).
+
+3. **Qualidade, Segurança OWASP e Operacionalização n8n:**
+   - **Qualidade e Mitigação de Vulnerabilidades ([`evaluation/avaliacao_qualidade_seguranca_tp5.md`](evaluation/avaliacao_qualidade_seguranca_tp5.md)):** Avaliação de 12 critérios (**10/12 APROVADOS**, **2/12 PARCIAIS** com plano de melhoria `M-01`..`M-03`) e mitigação de 3 classes de risco (`VULN-01` Prompt Injection OWASP LLM01, `VULN-02` Acesso indevido e vazamento de tokens OWASP API2/LLM06, `VULN-03` Tool Poisoning MCP OWASP LLM07) em [`agent1/seguranca.py`](agent1/seguranca.py) e [`agent2/seguranca.py`](agent2/seguranca.py). Suíte adversarial + AST SQLite (`0` queries inseguras) registrada em [`evaluation/evidencia_seguranca_qualidade_tp5.json`](evaluation/evidencia_seguranca_qualidade_tp5.json).
+   - **Workflow n8n em Produção ([`workflows/fallback_e_gestao_falhas.md`](workflows/fallback_e_gestao_falhas.md)):** Workflow [`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json) (`wfOrqTp5Contratos01`) integrado ao Error Workflow [`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json) (`wfErrTp5Contratos01` via `Error Trigger`), variáveis via `` `$env` `` ([`workflows/n8n_variables_secrets.env.example`](workflows/n8n_variables_secrets.env.example)), credenciais `httpHeaderAuth` no Vault e fallback determinístico no `AI Agent Node`. Validado nativamente no n8n `v2.47.7` via [`workflows/test_regressao_n8n_tp5.py`](workflows/test_regressao_n8n_tp5.py) em 4 cenários regressivos (`REG-01`..`REG-04`, `executionId 29..33` em [`workflows/evidencia_execucao_n8n_tp5.json`](workflows/evidencia_execucao_n8n_tp5.json) e [`evaluation/evidencia_testes_regressivos_tp5.json`](evaluation/evidencia_testes_regressivos_tp5.json)).
+
+   ![Execução do Workflow Orquestrador de Produção TP5 no n8n](docs/screenshots/n8n_tp5_orquestrador_executado.jpg)
+
+   ![Execução do Error Workflow TP5 (Error Trigger) no n8n](docs/screenshots/n8n_tp5_error_workflow_executado.jpg)
+
+4. **Tríades Contratuais Independentes e Retrospectiva Técnica:**
+   - Contratos completos e estritamente isolados por agente em [`agent1/AGENTS.md`](agent1/AGENTS.md), [`agent1/TASK.md`](agent1/TASK.md), [`agent1/TOOLS.md`](agent1/TOOLS.md) e [`agent2/AGENTS.md`](agent2/AGENTS.md), [`agent2/TASK.md`](agent2/TASK.md), [`agent2/TOOLS.md`](agent2/TOOLS.md) (sem contrato unificado na raiz), verificados automaticamente por [`scripts/verificar_consistencia_especificacao.py`](scripts/verificar_consistencia_especificacao.py).
+   - Retrospectiva evolutiva completa do TP1 ao TP5 documentada em [`docs/retrospectiva_tecnica_tp1_tp5.md`](docs/retrospectiva_tecnica_tp1_tp5.md).
+
+### 16.2. Checklist Final de Entregáveis do TP5
+
+| Entregável Exigido no TP5 | Localização Canônica no Repositório | Status |
+| :--- | :--- | :---: |
+| **Aprimoramento individual via Claude Code** | [`docs/aprimoramentos_agentes_tp5.md`](docs/aprimoramentos_agentes_tp5.md), `agent1/`, `agent2/` | ✅ Concluído |
+| **Servidores FastMCP + Schemas Pydantic + Contrato** | `agent1/mcp_server.py`, `agent2/mcp_server.py`, [`integration/contrato_mcp.md`](integration/contrato_mcp.md) | ✅ Concluído |
+| **Avaliação de Qualidade, OWASP e Mitigações** | [`evaluation/avaliacao_qualidade_seguranca_tp5.md`](evaluation/avaliacao_qualidade_seguranca_tp5.md), `seguranca.py` | ✅ Concluído |
+| **Operacionalização n8n (`Error Trigger`, `$env`, 4 Testes)** | [`workflows/fallback_e_gestao_falhas.md`](workflows/fallback_e_gestao_falhas.md), `workflows/workflow_tp5_*.json` | ✅ Concluído |
+| **Tríades Contratuais Independentes (`AGENTS/TASK/TOOLS`)** | `agent1/{AGENTS,TASK,TOOLS}.md`, `agent2/{AGENTS,TASK,TOOLS}.md` | ✅ Concluído |
+| **Documentação de Testes Regressivos (`tests/`)** | [`tests/testes_regressivos_tp5.md`](tests/testes_regressivos_tp5.md), [`tests/README.md`](tests/README.md) | ✅ Concluído |
+| **Retrospectiva Técnica TP1 → TP5** | [`docs/retrospectiva_tecnica_tp1_tp5.md`](docs/retrospectiva_tecnica_tp1_tp5.md) | ✅ Concluído |
+| **Relatório Final Autocontido (Moodle TP5)** | [`RELATORIO_FINAL_TP5.md`](RELATORIO_FINAL_TP5.md) | ✅ Concluído |
+
 

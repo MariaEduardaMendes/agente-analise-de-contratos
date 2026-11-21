@@ -2,16 +2,16 @@
   "metadata_pipeline": {
     "orquestrador": "n8n Workflow Engine v1.x/v2.x",
     "ciclo": "Assíncrono Completo com Polling e Roteamento de Risco",
-    "timestamp_conclusao": "2026-11-13T02:47:22.830682+00:00",
+    "timestamp_conclusao": "2026-11-13T04:25:22.459570+00:00",
     "agente_extracao": {
-      "task_id": "e11705d1-d54b-430e-9cfd-77eab9cbf1bd",
+      "task_id": "bbaa1416-7814-4201-95ff-b96379d46328",
       "status": "done",
-      "tempo_processamento_s": 12.83
+      "tempo_processamento_s": 29.17
     },
     "agente_auditoria": {
-      "task_id": "a5b3c2e3-d603-4c17-a081-f41ecd00e31b",
+      "task_id": "30a3c3bb-9e8f-4131-bbf2-5c697a681b6d",
       "status": "done",
-      "tempo_processamento_s": 21.23
+      "tempo_processamento_s": 26.54
     }
   },
   "contrato": {
@@ -20,15 +20,15 @@
       "contratante": {
         "nome": "TechSolutions Ltda.",
         "cnpj_cpf": "12.345.678/0001-90",
-        "papel": "Contratante"
+        "papel": "contratante"
       },
       "contratada": {
         "nome": "Alfa Consultoria em IA S.A.",
         "cnpj_cpf": "98.765.432/0001-10",
-        "papel": "Contratada"
+        "papel": "contratada"
       }
     },
-    "objeto": "Prestação de serviços técnicos especializados de desenvolvimento, integração e suporte de agentes inteligentes autônomos para análise contratual.",
+    "objeto": "prestação de serviços técnicos especializados de desenvolvimento, integração e suporte de agentes inteligentes autônomos para análise contratual",
     "financeiro": {
       "moeda": "BRL",
       "valor_total_brl": 120000.0,
@@ -49,8 +49,8 @@
     },
     "penalidades": {
       "percentual_multa_rescisoria": 20.0,
-      "base_calculo": "saldo remanescente do contrato",
-      "gatilho_aplicacao": "Rescisão imotivada por iniciativa de qualquer das partes antes do término do prazo"
+      "base_calculo": "sobre o saldo remanescente do contrato",
+      "gatilho_aplicacao": "rescisão imotivada por iniciativa de qualquer das partes antes do término"
     },
     "fornecedor_homologado": {
       "cnpj": "98.765.432/0001-10",
@@ -63,63 +63,71 @@
     }
   },
   "auditoria_conformidade": {
-    "score_conformidade": 88.5,
-    "nivel_risco_geral": "MEDIO",
-    "total_regras_auditadas": 7,
+    "score_conformidade": 77.5,
+    "nivel_risco_geral": "ALTO",
+    "total_regras_auditadas": 8,
     "itens_conformes": 5,
     "itens_alerta": 2,
-    "itens_nao_conformes": 0,
+    "itens_nao_conformes": 1,
     "itens_auditados": [
       {
-        "regra": "Vigência do contrato corresponde ao período informado",
-        "status": "CONFORME",
-        "nivel_risco": "BAIXO",
-        "descricao_analise": "O contrato possui 12 meses de vigência, iniciando em 15/01/2026 e terminando em 15/01/2027, conforme definido nas vigências calculadas.",
-        "fundamentacao": "Comparação das datas de início e fim com o campo vigencia_meses."
-      },
-      {
-        "regra": "Aviso prévio adequado",
-        "status": "CONFORME",
-        "nivel_risco": "BAIXO",
-        "descricao_analise": "Cláusula de aviso prévio de 30 dias está dentro do padrão aceitável para contratos de prestação de serviços.",
-        "fundamentacao": "Comparação do aviso_previo_dias (30) com as regras internas (≥30 dias)."
-      },
-      {
-        "regra": "Percentual de multa rescisória",
+        "regra": "Vigência maior que 12 meses sem justificativa",
         "status": "ALERTA",
         "nivel_risco": "MEDIO",
-        "descricao_analise": "O percentual de 20% sobre o saldo remanescente está ligeiramente acima do limite de referência de 15% para contratos de mesma natureza.",
-        "fundamentacao": "Comparação do percentual_multa (20.0) com o threshold interno."
+        "descricao_analise": "O contrato tem vigência de 12 meses, mas o aviso prévio é de 30 dias, o que pode ser insuficiente para planejamento de transição.",
+        "fundamentacao": "Comparação entre vigencia_meses=12 e aviso_previo_dias=30."
       },
       {
-        "regra": "Situação cadastral do fornecedor",
-        "status": "CONFORME",
-        "nivel_risco": "BAIXO",
-        "descricao_analise": "Fornecedor possui situação cadastral ATIVA e score de compliance 88.5, dentro do aceitável.",
-        "fundamentacao": "Uso do campo situacao_fornecedor e score_compliance_fornecedor."
-      },
-      {
-        "regra": "Limite de alcance do contratado",
-        "status": "CONFORME",
-        "nivel_risco": "BAIXO",
-        "descricao_analise": "O valor total do contrato (R$ 120.000,00) está abaixo do limite de alcance do fornecedor (R$ 150.000,00).",
-        "fundamentacao": "Comparação entre valor_total_brl e limite_alcada_brl."
-      },
-      {
-        "regra": "Histórico de renegociação de multa",
+        "regra": "Multa rescisória acima de 15% sem limite superior",
         "status": "NAO_CONFORME",
         "nivel_risco": "ALTO",
-        "descricao_analise": "O fornecedor tem histórico de renegociação de multa rescisória em aditivo prévio (2025), configurando risco de futura disputa contratual.",
-        "fundamentacao": "Análise das restricoes_juridicas informadas."
+        "descricao_analise": "O percentual de multa rescisória é de 20%, o que excede o limite recomendado de 15% para contratos de serviços de TI.",
+        "fundamentacao": "PercentualMulta=20.0 > limite 15%."
+      },
+      {
+        "regra": "Score de compliance do fornecedor abaixo de 90",
+        "status": "ALERTA",
+        "nivel_risco": "MEDIO",
+        "descricao_analise": "Fornecedor tem score 88.5, levemente abaixo dothreshold de 90, indicando necessidade de monitoramento adicional.",
+        "fundamentacao": "ScoreComplianceFornecedor=88.5 < 90."
+      },
+      {
+        "regra": "Homologação com ressalva contratual",
+        "status": "ALERTA",
+        "nivel_risco": "MEDIO",
+        "descricao_analise": "Fornecedor homologado com ressalva devido a histórico de renegociação de multa rescisória.",
+        "fundamentacao": "Restricoes_juridicas menciona renegociação prévia."
+      },
+      {
+        "regra": "Valor total consistente com soma de parcelas",
+        "status": "CONFORME",
+        "nivel_risco": "BAIXO",
+        "descricao_analise": "Soma das 12 parcelas de R$10.000,00 resulta em R$120.000,00, consistente com valor_total_brl.",
+        "fundamentacao": "SomaConsistente=true e discrepancia_centavos=0.0."
+      },
+      {
+        "regra": "Aviso prévio adequado (≥ 30 dias)",
+        "status": "CONFORME",
+        "nivel_risco": "BAIXO",
+        "descricao_analise": "Aviso prévio de 30 dias está dentro do padrão aceitável para contratos de serviços.",
+        "fundamentacao": "AvisoPrevistoDias=30 >= 30."
+      },
+      {
+        "regra": "Categoria de risco MEDIO adequada ao orçamento",
+        "status": "CONFORME",
+        "nivel_risco": "BAIXO",
+        "descricao_analise": "Orçamento de R$120.000,00 é compatível com categoria MEDIO, sem necessidade de revisão de limite.",
+        "fundamentacao": "LimiteAlcancaBRL=150000.0 > ValorTotalBRL."
       }
     ],
     "recomendacoes_mitigacao": [
-      "Revisar a cláusula de multa rescisória para adequar o percentual a 15% ou incluir uma faixa escalonada, visando reduzir risco médio.",
-      "Considerar a inclusão de uma cláusula de \"good faith\" na renegociação de multas, baseada no histórico de 2025, para prevenir disputas futuras.",
-      "Manter monitoramento trimestral do score de compliance do fornecedor, visto que está próximo do limite de aceitação (88.5).",
-      "Formalizar um aditivo caso seja necessário ajustar o aviso prévio caso as partes desejem alterar a duração do contrato."
+      "Negociar redução do percentual de multa rescisória para no máximo 15% ou inserir cláusula de teto de multa.",
+      "Solicitar ao fornecedor um plano de melhoria de compliance para elevar o score acima de 90 nos próximos 6 meses.",
+      "Incluir cláusula de transição que estabeleça aviso prévio mínimo de 60 dias caso haja mudança de fornecedor ao final do contrato.",
+      "Manter monitoramento trimestral do score de compliance e histórico de renegociações.",
+      "Considerar a inclusão de uma cláusula de renegociação de multa caso ocorram mudanças legislativas significativas."
     ],
-    "parecer_executivo_markdown": "# Parecer Executivo de Conformidade Contratual\n\n**Contrato:** CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL\n\n**Resumo:** A auditoria identificou 7 regras analisadas, com 5 itens em conformidade, 2 alertas e 0 itens não conformes diretos, porém um item de risco histórico foi classificado como **Não Conforme** devido ao precedente de renegociação de multa em 2025.\n\n## Pontos Fortes\n- Vigência e cronograma de pagamentos alinhados ao contrato.\n- Aviso prévio de 30 dias dentro do padrão aceitável.\n- Situação cadastral do fornecedor ativa e score de compliance adequado.\n- Valor total dentro do limite de alcance contratado.\n\n## Áreas de Atenção\n1. **Multa Rescisória (ALERTA):** Percentual de 20% supera o limite de referência de 15% para este tipo de contrato, exigindo revisão.\n2. **Histórico de Renegociação (NÃO CONFORME):** Passagem por renegociação de multa em 2025 eleva risco alto de futuras disputas.\n\n## Recomendações de Mitigação\n- Revisar percentual da multa para 15% ou implementar escalonamento.\n- Incluir cláusula de boa-fé nas renegociações de multa.\n- Monitoramento trimestral do score de compliance do fornecedor.\n- Formalizar aditivo, se necessário, para ajustar cláusulas de aviso prévio.\n\n## Conclusão\nO contrato encontra-se em situação geral **conformidade condicional**. As alterações recomendadas visam reduzir riscos médios e altos identificados, garantindo maior segurança jurídica para ambas as partes e alinhamento às políticas internas de governança corporativa.\n\n*Elaborado por: Agente 2 – Avaliador de Conformidade e Risco Contratual*\n*Data: 2025-08-27*"
+    "parecer_executivo_markdown": "# Parecer Executivo de Auditoria Contratual\n\n**Contrato:** CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL\n**Data da Auditoria:** 2025-08-27\n\n## 1. Visão Geral\nO contrato avaliado tem valor total de R$ 120.000,00, vigência de 12 meses e percentual de multa rescisória de 20%. O fornecedor Alfa Consultoria em IA S.A. encontra-se cadastrado como ATIVO com score de compliance 88.5 e categoria de risco MEDIO.\n\n## 2. Principais Achados\n- **Multa Rescisória em Alerta:** Percentual de 20% excede o limite recomendado de 15% (risco ALTO).\n- **Score de Compliance:** Fornecedor levemente abaixo do threshold de 90 (risco MEDIO).\n- **Ressalva de Homologação:** Histórico de renegociação de multa em 2025 (risco MEDIO).\n- **Vigência e Aviso Prévio:** Conformidade dentro do padrão (risco BAIXO).\n- **Consistência Financeira:** Valores das parcelas compatíveis com o total (risco BAIXO).\n\n## 3. Recomendações de Mitigação\n1. Negociar redução da multa rescisória para ≤ 15% ou adicionar cláusula de teto.\n2. Implementar plano de ação para elevar score de compliance do fornecedor acima de 90.\n3. Estabelecer aviso prévio mínimo de 60 dias para transição de fornecedor.\n4. Manter monitoramento trimestral de compliance e renegociações.\n5. Considerar cláusula de renegociação de multa frente a mudanças legislativas.\n\n## 4. Conclusão\nEmbora o contrato apresente pontos de atenção relacionados à multa rescisória e ao score de compliance, as demais áreas estão dentro dos parâmetros esperados. Com as medidas corretivas propostas, o risco contratual pode ser mitigado para níveis aceitáveis.\n\n---\n*Este documento é de responsabilidade do Agente 2 – Avaliador de Conformidade e Risco Contratual.*"
   },
-  "decisao_governanca": "APROVADO_DIRETORIA_EXECUTIVA"
+  "decisao_governanca": "BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA"
 }

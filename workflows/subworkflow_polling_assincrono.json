@@ -15,7 +15,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Inicializa os parâmetros de sondagem com contador zerado.\n// Quando executado isoladamente no editor n8n (sem input do workflow pai),\n// gera um task_id de demonstração autônomo ('demo-subworkflow-<timestamp>')\n// que dispara e monitora uma tarefa assíncrona real no Agente 1.\nconst entrada = $json || {};\nconst taskId = entrada.task_id || `demo-subworkflow-${Date.now()}`;\nreturn [{\n  json: {\n    endpoint_status: entrada.endpoint_status || \"http://127.0.0.1:8001/status/\",\n    task_id: taskId,\n    intervalo_segundos: Number(entrada.intervalo_segundos || 2),\n    tentativa_atual: 0,\n    max_tentativas: Number(entrada.max_tentativas || 30),\n    modo_execucao: entrada.task_id ? \"subworkflow_chamado\" : \"teste_isolado_autonomo\"\n  }\n}];"
+        "jsCode": "// Inicializa os parâmetros de sondagem com contador zerado.\n// Lê padrões de configuração via $env quando disponíveis para separar config de código.\nlet envVars = {};\ntry {\n  envVars = $env || {};\n} catch (e) {\n  envVars = {};\n}\n\nconst entrada = $json || {};\nconst baseUrlA1 = envVars.AGENT1_BASE_URL || \"http://127.0.0.1:8001\";\nconst taskId = entrada.task_id || `demo-subworkflow-${Date.now()}`;\nreturn [{\n  json: {\n    endpoint_status: entrada.endpoint_status || `${baseUrlA1}/status/`,\n    task_id: taskId,\n    intervalo_segundos: Number(entrada.intervalo_segundos || envVars.POLLING_INTERVAL_SECONDS || 2),\n    tentativa_atual: 0,\n    max_tentativas: Number(entrada.max_tentativas || envVars.POLLING_MAX_ATTEMPTS || 30),\n    modo_execucao: entrada.task_id ? \"subworkflow_chamado\" : \"teste_isolado_autonomo\"\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

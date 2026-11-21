@@ -8,6 +8,7 @@ Endpoints:
 - GET /health: Healthcheck da aplicação.
 """
 
+import json
 import sys
 import uuid
 import time
@@ -15,8 +16,8 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from enum import Enum
 
-from fastapi import FastAPI, BackgroundTasks, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, BackgroundTasks, HTTPException, Depends, status
+from pydantic import BaseModel, Field, field_validator
 
 # Garante que os módulos locais da pasta agent_conformidade sejam importados
 diretorio_atual = Path(__file__).resolve().parent
@@ -25,6 +26,13 @@ if str(diretorio_atual) not in sys.path:
 
 from agente_auditoria import avaliar_conformidade_contrato
 from models import RelatorioConformidade
+from seguranca import (
+    MAX_PAYLOAD_BYTES,
+    api_key_ativa,
+    sanitizar_mensagem_erro,
+    sanitizar_payload_contrato,
+    verificar_api_key,
+)
 
 app = FastAPI(
     title="Agente 2 - Serviço REST de Conformidade e Risco Contratual",
@@ -45,6 +53,17 @@ class RunRequestConformidade(BaseModel):
         ...,
         description="Payload JSON contendo os dados estruturados do contrato (gerado pelo Agente 1 via n8n)."
     )
+
+    @field_validator("dados_contrato")
+    @classmethod
+    def validar_limites_payload(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        tamanho = len(json.dumps(v, ensure_ascii=False).encode("utf-8"))
+        if tamanho > MAX_PAYLOAD_BYTES:
+            raise ValueError(
+                f"Payload excede o limite maximo de {MAX_PAYLOAD_BYTES} bytes ({tamanho} bytes)."
+            )
+        sanitizar_payload_contrato(v)
+        return v
 
 class RunResponseConformidade(BaseModel):
     task_id: str
@@ -75,20 +94,41 @@ def processar_auditoria_background(task_id: str, dados_contrato: Dict[str, Any])
         tarefas_db[task_id]["data"] = relatorio.model_dump()
         print(f"[AGENTE 2 API] Tarefa de auditoria {task_id} finalizada com SUCESSO.")
     except Exception as exc:
+        erro_sanitizado = sanitizar_mensagem_erro(exc)
         tarefas_db[task_id]["status"] = TaskStatus.ERROR
         tarefas_db[task_id]["completed_at"] = time.time()
-        tarefas_db[task_id]["error"] = str(exc)
-        print(f"[AGENTE 2 API] Erro ao processar tarefa {task_id}: {exc}")
+        tarefas_db[task_id]["error"] = erro_sanitizado
+        print(f"[AGENTE 2 API] Erro ao processar tarefa {task_id}: {erro_sanitizado}")
 
 @app.get("/health", tags=["Monitoramento"])
 def health_check():
     """Verifica a integridade e disponibilidade do serviço do Agente 2."""
-    return {"status": "healthy", "service": "agente-2-conformidade", "timestamp": time.time()}
+    return {
+        "status": "healthy",
+        "service": "agente-2-conformidade",
+        "timestamp": time.time(),
+        "security": {
+            "api_key_auth_enabled": api_key_ativa(),
+            "prompt_injection_guard": True,
+            "max_payload_bytes": MAX_PAYLOAD_BYTES,
+        },
+        "mcp_server": {
+            "name": "agente2-compliance-risco",
+            "module": "mcp_server.py",
+            "transports": ["stdio", "streamable-http"],
+            "default_http_port": 8012,
+            "tools": [
+                "auditar_parametros_contratuais",
+                "consultar_politica_compliance",
+            ],
+        },
+    }
 
 @app.post(
     "/run",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=RunResponseConformidade,
+    dependencies=[Depends(verificar_api_key)],
     tags=["Execução"],
     summary="Dispara a auditoria de conformidade de forma assíncrona"
 )
@@ -118,6 +158,7 @@ def run_auditoria(requisicao: RunRequestConformidade, background_tasks: Backgrou
 @app.get(
     "/status/{task_id}",
     response_model=StatusResponseConformidade,
+    dependencies=[Depends(verificar_api_key)],
     tags=["Monitoramento"],
     summary="Consulta o status e o parecer de uma tarefa de auditoria"
 )

@@ -27,7 +27,10 @@ Esta skill provê as diretrizes e regras de negócio corporativas para avaliaç�
   - Acima de R$ 100.000,00: exige obrigatoriamente ratificação e assinatura formal da Diretoria Executiva (`Status = ALERTA`, `Risco = ALTO/MEDIO`).
 - **Prazo Mínimo de Aviso Prévio:** Mínimo de **30 dias** corridos.
   - Abaixo de 30 dias: `Status = NAO_CONFORME`.
-  - Igual a 30 dias: `Status = CONFORME` (com recomendação operacional de 45 dias para serviços críticos).
+  - Igual ou superior a 30 dias: `Status = CONFORME` (com recomendação operacional de 45 dias para serviços críticos).
+- **Vigência Máxima Sem Renovação Formal:** Até **24 meses**.
+  - Acima de 24 meses: `Status = ALERTA` e `Risco = MEDIO`.
+- **Alçada Homologada do Fornecedor:** Quando `limite_alcada_fornecedor_brl` for informado no cadastro corporativo, `valor_total_brl > limite_alcada_fornecedor_brl` gera `Status = NAO_CONFORME` e `Risco = ALTO`.
 
 ## 2. Ferramenta Vinculada
 - **Nome:** `auditar_parametros_contratuais`
@@ -39,7 +42,8 @@ Esta skill provê as diretrizes e regras de negócio corporativas para avaliaç�
       aviso_previo_dias: int,
       percentual_multa: float,
       situacao_fornecedor: str = "ATIVA",
-      score_compliance_fornecedor: float = 90.0
+      score_compliance_fornecedor: float = 90.0,
+      limite_alcada_fornecedor_brl: Optional[float] = None
   ) -> str
   ```
 

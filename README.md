@@ -1,183 +1,218 @@
-# Sistema Multi-Agente de Análise de Contratos
+# Sistema Multi-Agente de Análise e Auditoria de Contratos
 
 **Projeto de Bloco — Desenvolvimento de Agentes Inteligentes**  
 **Autora:** Maria Eduarda Mendes  
 **Repositório Oficial:** [github.com/MariaEduardaMendes/agente-analise-de-contratos](https://github.com/MariaEduardaMendes/agente-analise-de-contratos)  
-**Status da Entrega:** **TP4 Concluído** — Orquestração Assíncrona Completa no n8n, Governança Formal (Claude Code `settings.json` + Hooks `PreToolUse`/`PostToolUse`), Skills Reutilizáveis, Subagentes com Isolamento de Contexto, AI Agent Node e Sub-workflow Reutilizável
+**Status da Entrega:** **TP5 Concluído — Pronto para Apresentação Final** (Agentes Refinados via Claude Code, Servidores FastMCP, Segurança OWASP, Operacionalização n8n com `Error Trigger` + Testes Regressivos Reais, Contratos Formais Independentes e Retrospectiva Técnica TP1→TP5)
 
 ---
 
 ## 📖 Visão Geral
 
-Este projeto implementa um **sistema multi-agente assíncrono e desacoplado** para extração estruturada, consulta cadastral corporativa e auditoria de governança em contratos jurídicos.
+Este projeto implementa um **sistema multi-agente assíncrono, desacoplado e pronto para operação** dedicado à extração estruturada, consulta cadastral corporativa e auditoria de conformidade de contratos jurídicos.
 
-Na fase **TP4**, o **n8n** atua como o **único orquestrador real do sistema**, coordenando dois microsserviços REST independentes com ciclo assíncrono completo, governança formal no Claude Code, skills reutilizáveis e subagentes isolados:
+Na consolidação final (**TP5**), os dois agentes operam como projetos independentes em plano dual (**REST assíncrono + Model Context Protocol**), coordenados exclusivamente pelo **n8n** em nível de produção:
 
-1. **Agente 1 (Extrator Enriquecido de Contratos — `agent1/`, Porta `8001`):**
-   - Microsserviço FastAPI (`main.py`) com execução real via OpenAI Agents SDK (`Runner.run` / OpenRouter) e saída tipada em Pydantic v2 (`DadosContratoExtraido` via `AgentOutputSchema(..., strict_json_schema=False)`).
-   - Aciona ferramentas `@function_tool` determinísticas (`normalizar_prazos_e_datas`, `extrair_e_validar_tabela_financeira` e `consultar_cadastro_fornecedor`), integradas à base relacional `cadastro_fornecedores`, busca vetorial RAG (`rag_documentos`) e histórico `SQLiteSession` em `banco_memoria_contratos.db`.
-   - Expõe `POST /run` (`202 Accepted` com `task_id`) e polling `GET /status/{task_id}`.
-   - Governado formalmente por [`agent1/CLAUDE.md`](agent1/CLAUDE.md), [`agent1/AGENTS.md`](agent1/AGENTS.md), [`agent1/.claude/settings.json`](agent1/.claude/settings.json), hooks `PreToolUse`/`PostToolUse` (bloqueio oficial `exit code 2`), skill [`validacao-financeira-contratual`](agent1/.claude/skills/validacao-financeira-contratual/SKILL.md) e subagente isolado [`validador-cadastral-fornecedor`](agent1/.claude/agents/validador-cadastral-fornecedor.md).
+1. **Agente 1 — Extrator Enriquecido de Contratos (`agent1/`, HTTP `:8001` | MCP `:8011`):**
+   - Microsserviço FastAPI (`main.py`) com execução real via OpenAI Agents SDK (`Runner.run` / OpenRouter com `ModelSettings(tool_choice="required")`, lock e timeout de `55s`) e contingência determinística para indisponibilidade externa (`429 RateLimitError`).
+   - Ferramentas determinísticas `@function_tool` (`tools.py`): `_parse_data_flexivel` com suporte a extenso PT-BR e `calendar.monthrange`, `_formatar_brl` com validação em centavos e guardas `> 0`, e consulta parametrizada ao `cadastro_fornecedores` + RAG vetorial (`rag_documentos`) + `SQLiteSession` em `banco_memoria_contratos.db`.
+   - Servidor **FastMCP** (`mcp_server.py`, `agente1-extracao-contratos`) expondo `normalizar_prazos_e_datas`, `extrair_e_validar_tabela_financeira` e `consultar_cadastro_fornecedor` via `stdio` e `streamable-http` com schemas Pydantic v2 e `ToolAnnotations` somente leitura.
+   - Controles de segurança em [`agent1/seguranca.py`](agent1/seguranca.py) (Prompt Injection OWASP LLM01, `X-API-Key` HMAC opcional, limite `50.000` chars e redação de tokens em erros).
+   - Governança e contratos independentes em [`agent1/CLAUDE.md`](agent1/CLAUDE.md), [`agent1/AGENTS.md`](agent1/AGENTS.md), [`agent1/TASK.md`](agent1/TASK.md), [`agent1/TOOLS.md`](agent1/TOOLS.md), [`agent1/.claude/settings.json`](agent1/.claude/settings.json), hooks `PreToolUse`/`PostToolUse` (`exit code 2`), skill [`validacao-financeira-contratual`](agent1/.claude/skills/validacao-financeira-contratual/SKILL.md) e subagente isolado [`validador-cadastral-fornecedor`](agent1/.claude/agents/validador-cadastral-fornecedor.md).
 
-2. **Agente 2 (Avaliador de Conformidade e Risco Contratual — `agent2/`, Porta `8002`):**
-   - Microsserviço FastAPI (`main.py`) isolado, alimentado exclusivamente pelo payload estruturado roteado pelo n8n.
-   - Executa inferência real via OpenAI Agents SDK (`AgenteAuditoriaRisco`) acionando a tool `@function_tool auditar_parametros_contratuais`, confrontando teto de multa rescisória (`10%`), alçada gerencial (`R$ 100.000,00`), aviso prévio (`30 dias`) e regularidade do fornecedor.
-   - Emite parecer executivo tipado em Pydantic v2 (`RelatorioConformidade`).
-   - Governado formalmente por [`agent2/CLAUDE.md`](agent2/CLAUDE.md), [`agent2/AGENTS.md`](agent2/AGENTS.md), [`agent2/.claude/settings.json`](agent2/.claude/settings.json), hooks `PreToolUse`/`PostToolUse`, skill [`auditoria-alcada-e-multa`](agent2/.claude/skills/auditoria-alcada-e-multa/SKILL.md) e subagente isolado [`auditor-clausulas-penais`](agent2/.claude/agents/auditor-clausulas-penais.md).
+2. **Agente 2 — Avaliador de Conformidade e Risco Contratual (`agent2/`, HTTP `:8002` | MCP `:8012`):**
+   - Microsserviço FastAPI (`main.py`) isolado, alimentado exclusivamente pelo JSON estruturado roteado pelo n8n (sem acesso à minuta bruta nem importações do Agente 1).
+   - Executa `AgenteAuditoriaRisco` (`Runner.run` + `ModelSettings(tool_choice="required")`, schema intermediário `RelatorioAuditoriaBrutoLLM` e reconciliação matemática determinística em `RelatorioConformidade`) aplicando a política `POL-COMPLIANCE-2026-V2` (3 faixas de multa rescisória, alçada gerencial de R$ 100.000,00, aviso prévio mínimo de `30 dias`, vigência máxima sem renovação de `24 meses`, regularidade e alçada do fornecedor).
+   - Servidor **FastMCP** (`mcp_server.py`, `agente2-compliance-risco`) expondo `auditar_parametros_contratuais` e `consultar_politica_compliance` com schemas Pydantic v2 e `ToolAnnotations` somente leitura.
+   - Controles de segurança em [`agent2/seguranca.py`](agent2/seguranca.py) (Prompt Injection indireto OWASP LLM01, limites `50.000` bytes / profundidade `6`, filtragem de recomendações, `X-API-Key` HMAC e redação de erros).
+   - Governança e contratos independentes em [`agent2/CLAUDE.md`](agent2/CLAUDE.md), [`agent2/AGENTS.md`](agent2/AGENTS.md), [`agent2/TASK.md`](agent2/TASK.md), [`agent2/TOOLS.md`](agent2/TOOLS.md), [`agent2/.claude/settings.json`](agent2/.claude/settings.json), hooks `PreToolUse`/`PostToolUse`, skill [`auditoria-alcada-e-multa`](agent2/.claude/skills/auditoria-alcada-e-multa/SKILL.md) e subagente isolado [`auditor-clausulas-penais`](agent2/.claude/agents/auditor-clausulas-penais.md).
 
-3. **Orquestração Assíncrona Completa e AI Agent Node no n8n (`workflows/`):**
-   - **Workflow Principal ([`workflows/workflow_tp4_orquestrador_completo.json`](workflows/workflow_tp4_orquestrador_completo.json)):** Submete `POST /run` para o Agente 1 (`8001`), executa loop de polling (`Wait` + `GET /status/{task_id}` com tratamento de erro e conclusão), aplica roteamento condicional de integridade contratual, aciona o Agente 2 (`8002`) com novo polling, consolida os resultados sem perda de campos via nó `Merge` (`combineByPosition`) e delibera estrategicamente por meio de um **AI Agent Node** (`@n8n/n8n-nodes-langchain.agent`) conectado a **LLM Chat Model (OpenRouter)** e **Tool: Políticas de Governança** (`@n8n/n8n-nodes-langchain.toolCode`).
-   - **Sub-workflow Reutilizável ([`workflows/subworkflow_polling_assincrono.json`](workflows/subworkflow_polling_assincrono.json)):** Encapsula a máquina de estados de polling assíncrono com controle dinâmico de tentativas (`Incrementar Tentativa` + `Consolidar Estado do Polling`), detecção imediata de erro e saída padronizada de timeout, chamável de forma isolada via `Execute Workflow`.
+3. **Orquestração Produtiva, Observabilidade e Fallbacks no n8n (`workflows/`):**
+   - **Workflow de Produção TP5 ([`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json)):** Recebe `POST /webhook/tp5-analise-contrato`, lê configurações via `$env` e segredos via **Credentials Vault** (`cred-agente1-apikey-tp5`, `cred-agente2-apikey-tp5`, `cred-openrouter-tp4`), aplica `retryOnFail` (`3x`), polling com proteção contra timeout, roteamento condicional, `Merge` (`combineByPosition`) e `AI Agent Node` com **Fallback Determinístico de Governança** (`onError: continueErrorOutput`).
+   - **Error Workflow Dedicado ([`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json)):** Captura falhas via **`Error Trigger`**, classifica origem e severidade, redacta tokens e envia alerta JSON parametrizado por `$env.N8N_ALERT_WEBHOOK_URL` (`executionId 32 -> ErrorTrigger executionId 33` validado em produção local).
+   - **Workflows Base do TP4 preservados:** [`workflows/workflow_tp4_orquestrador_completo.json`](workflows/workflow_tp4_orquestrador_completo.json) e sub-workflow modular [`workflows/subworkflow_polling_assincrono.json`](workflows/subworkflow_polling_assincrono.json).
 
-4. **Consistência Especificação $\leftrightarrow$ Código e Pipeline de Avaliação (`scripts/` e `evaluation/`):**
-   - Scripts automatizados validam os hooks do Claude Code ([`scripts/test_claude_hooks.py`](scripts/test_claude_hooks.py)), a consistência entre código e `CLAUDE.md`/`AGENTS.md` ([`scripts/verificar_consistencia_especificacao.py`](scripts/verificar_consistencia_especificacao.py)) e o pipeline completo ponta a ponta ([`workflows/test_orquestracao_pipeline.py`](workflows/test_orquestracao_pipeline.py)).
+4. **Qualidade, Auditoria, Segurança, Testes e Retrospectiva (`RELATORIO_FINAL_TP5.md`, `tests/`, `docs/`, `evaluation/`, `integration/`):**
+   - **Relatório Final Unificado para Moodle:** [`RELATORIO_FINAL_TP5.md`](RELATORIO_FINAL_TP5.md) (documento único autocontido reunindo aprimoramentos, MCP, segurança, testes regressivos e retrospectiva TP1→TP5).
+   - Aprimoramentos individuais (Tarefa 1): [`docs/aprimoramentos_agentes_tp5.md`](docs/aprimoramentos_agentes_tp5.md).
+   - Contrato MCP formal (Tarefa 2): [`integration/contrato_mcp.md`](integration/contrato_mcp.md).
+   - Avaliação de qualidade e mitigação OWASP (Tarefa 3a): [`evaluation/avaliacao_qualidade_seguranca_tp5.md`](evaluation/avaliacao_qualidade_seguranca_tp5.md).
+   - Fallbacks e testes regressivos reais no n8n: [`tests/testes_regressivos_tp5.md`](tests/testes_regressivos_tp5.md), [`tests/README.md`](tests/README.md) e [`workflows/fallback_e_gestao_falhas.md`](workflows/fallback_e_gestao_falhas.md).
+   - Retrospectiva técnica completa TP1→TP5: [`docs/retrospectiva_tecnica_tp1_tp5.md`](docs/retrospectiva_tecnica_tp1_tp5.md).
 
 ---
 
-## 🎥 Vídeo de Demonstração (Pitch Técnico — TP4)
+## 🎥 Vídeo de Demonstração (Pitch Técnico — TP5)
 
-> 🔗 **Link do Vídeo no YouTube (TP4):** [https://youtu.be/Jq7_SBp8xps](https://youtu.be/Jq7_SBp8xps)
+> 🔗 **Link do Vídeo no YouTube (TP5):** [https://youtu.be/ReqjmeASjVU](https://youtu.be/ReqjmeASjVU)
 
 ---
 
-## 🏛️ Arquitetura do Sistema (TP4)
+## 🏛️ Arquitetura do Sistema (TP5)
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                        n8n — ÚNICO ORQUESTRADOR DO SISTEMA                   │
-│                                                                              │
-│  [Input Minuta] ─> POST /run (8001) ─> [Loop Polling GET /status + Wait]     │
-│                                              │ (status == 'done')            │
-│                                              ▼                               │
-│                    [Roteador: Dados Válidos para Auditoria?]                 │
-│                       ├── False ──> [Tratamento de Exceção Contratual]       │
-│                       └── True ───┬──> [Empacotar Saída Agente 1] ─────────┐ │
-│                                   │                                        │ │
-│                                   ▼                                        │ │
-│                       POST /run (8002) ─> [Loop Polling GET /status]       │ │
-│                                              │ (status == 'done')          │ │
-│                                              ▼                             ▼ │
-│                                  [Empacotar Saída Agente 2] ──> [Merge Agentes]
-│                                                                      │       │
-│  ┌────────────────────────────────────┐                              ▼       │
-│  │ Sub-workflow Reutilizável          │        [Consolidar Dossiê Final]     │
-│  │ subworkflow_polling_assincrono.json│                              │       │
-│  └────────────────────────────────────┘                              ▼       │
-│                                          [AI Agent de Governança Estratégica]│
-│                                            ├── ai_languageModel: OpenRouter  │
-│                                            └── ai_tool: Políticas Governança │
-│                                                                      │       │
-│                                                                      ▼       │
-│                                                 [Dossiê Executivo Homologado]│
-└──────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                     n8n v2.47.7 — ÚNICO ORQUESTRADOR DO SISTEMA                 │
+│   Configuração: $env (N8N_BLOCK_ENV_ACCESS_IN_NODE=false) + Credentials Vault   │
+│                                                                                 │
+│  [Webhook POST /tp5-analise-contrato] ─> POST /run (:8001, X-API-Key, Retry 3x) │
+│                                               │ (202 Accepted -> Polling)       │
+│                                               ▼                                 │
+│                       [Roteador: Dados Válidos para Auditoria?]                 │
+│                          ├── False ──> [Tratamento de Exceção Contratual]       │
+│                          └── True ───┬──> [Empacotar Saída Agente 1] ─────────┐ │
+│                                      ▼                                        │ │
+│                       POST /run (:8002, X-API-Key, Retry 3x) -> [Polling]     │ │
+│                                               │ (status == 'done')            ▼ │
+│                                               └──────────> [Merge Agentes]      │
+│                                                                 │               │
+│  ┌───────────────────────────────────────┐                      ▼               │
+│  │ Error Workflow (wfErrTp5Contratos01)  │     [AI Agent Governança Estratégica]│
+│  │ [Error Trigger] -> Classifica/Redacta │       ├── Sucesso -> Dossiê LLM      │
+│  │ -> Webhook Alertas / Incidentes       │       └── Erro/429 -> Fallback Det.  │
+│  └───────────────────────────────────────┘                      │               │
+│       ▲ (Qualquer falha HTTP/Timeout/stopAndError)              ▼               │
+│       └────────────────────────────────────────── [Dossiê Executivo HTTP 200]   │
+└─────────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────┐   ┌──────────────────────────────────┐
+│ Plano MCP Agente 1 (agent1/mcp_server.py)│   │ Plano MCP Agente 2 (mcp_server)  │
+│ FastMCP stdio / HTTP :8011 (/mcp)        │   │ FastMCP stdio / HTTP :8012 (/mcp)│
+│ 3 @mcp.tool() Pydantic v2 + ToolAnnot.   │   │ 2 @mcp.tool() Pydantic v2 + RO   │
+└──────────────────────────────────────────┘   └──────────────────────────────────┘
 ```
+
+![Execução do Workflow Orquestrador de Produção TP5 no n8n](docs/screenshots/n8n_tp5_orquestrador_executado.jpg)
+
+![Execução do Error Workflow TP5 (Error Trigger) no n8n](docs/screenshots/n8n_tp5_error_workflow_executado.jpg)
 
 ---
 
-## 📁 Estrutura do Repositório (TP4)
+## 📁 Estrutura do Repositório (TP5)
 
 ```text
 agente-analise-de-contratos/
-├── RELATORIO_TECNICO.md                        # Relatório Técnico Unificado Oficial (TP4)
-├── README.md                                   # Documentação geral do repositório
+├── RELATORIO_FINAL_TP5.md                      # Relatório Final Autocontido (Upload Moodle TP5)
+├── README.md                                   # Visão geral executiva e guia de execução (TP5)
+├── RELATORIO_TECNICO.md                        # Relatório Técnico Unificado Consolidado (TP1→TP5)
 ├── diagrama.md / diagrama.png                  # Especificação visual da arquitetura
-├── .claude/
-│   └── settings.json                           # Permissões base do projeto no Claude Code
+├── .env.example                                # Template de variáveis (LLM, X-API-Key e APP_ENV)
+├── .claude/settings.json                       # Permissões globais do workspace no Claude Code
 │
-├── agent1/                                     # AGENTE 1 — Extrator Enriquecido (Porta 8001)
-│   ├── CLAUDE.md / AGENTS.md                   # Fonte de verdade, contratos e matriz de requisitos
-│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health)
-│   ├── agente_extracao.py                      # Extrator real via OpenAI Agents SDK + Runner.run
+├── docs/                                       # RETROSPECTIVA, APRIMORAMENTOS E AMBIENTE
+│   ├── retrospectiva_tecnica_tp1_tp5.md        # Retrospectiva técnica TP1 → TP5 e impacto do Claude Code
+│   ├── aprimoramentos_agentes_tp5.md           # Registro das melhorias aplicadas na Tarefa 1 (TP5)
+│   └── CONFIGURACAO_AMBIENTE.md                # Guia de ambiente Python e n8n
+│
+├── agent1/                                     # AGENTE 1 — Extrator Enriquecido (HTTP :8001 | MCP :8011)
+│   ├── CLAUDE.md                               # Diretrizes operacionais de desenvolvimento (Claude Code)
+│   ├── AGENTS.md / TASK.md / TOOLS.md          # Tríade contratual formal e independente do Agente 1
+│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health com MCP/security)
+│   ├── mcp_server.py / .mcp.json               # Servidor FastMCP (3 tools) e descoberta MCP isolada
+│   ├── seguranca.py                            # Prompt Injection Guard, X-API-Key HMAC e redação de erros
+│   ├── agente_extracao.py                      # Extrator real via OpenAI Agents SDK + tool_choice="required"
 │   ├── subagente_cadastral.py                  # Subagente isolado de homologação cadastral
-│   ├── tools.py                                # @function_tool (prazos, finanças, fornecedores)
-│   ├── models.py                               # Schemas Pydantic v2 (DadosContratoExtraido)
-│   ├── memoria_rag.py                          # SQLiteSession, cadastro_fornecedores e rag_documentos
-│   ├── test_api.py                             # Suíte de testes REST do Agente 1
-│   ├── .claude/
-│   │   ├── settings.json                       # Regras allow / deny / ask e hooks (schema oficial)
-│   │   ├── hooks/                              # pre_tool_use.py e post_tool_use.py (exit code 2)
-│   │   ├── skills/validacao-financeira-contratual/SKILL.md
-│   │   └── agents/validador-cadastral-fornecedor.md
-│   ├── skills/validacao-financeira-contratual/SKILL.md
-│   └── subagents/                              # README.md + validador_cadastral.md
+│   ├── tools.py                                # @function_tool (datas PT-BR, finanças BRL, cadastro_fornecedores)
+│   ├── models.py                               # Schemas Pydantic v2 (DadosContratoExtraido + invariantes)
+│   ├── memoria_rag.py                          # SQLiteSession, cadastro_fornecedores e RAG (queries ?)
+│   ├── test_api.py / test_mcp_server.py        # Suítes REST (:8001) e MCP (stdio)
+│   └── .claude/                                # settings.json, hooks (exit 2), skills e subagente cadastral
 │
-├── agent2/                                     # AGENTE 2 — Auditor de Risco e Conformidade (Porta 8002)
-│   ├── CLAUDE.md / AGENTS.md                   # Fonte de verdade, contratos e matriz de requisitos
-│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health)
-│   ├── agente_auditoria.py                     # Auditor real via OpenAI Agents SDK + Runner.run
-│   ├── subagente_penalidades.py                # Subagente isolado de cláusulas penais
-│   ├── tools.py                                # @function_tool auditar_parametros_contratuais
+├── agent2/                                     # AGENTE 2 — Auditor de Risco (HTTP :8002 | MCP :8012)
+│   ├── CLAUDE.md                               # Diretrizes operacionais de desenvolvimento (Claude Code)
+│   ├── AGENTS.md / TASK.md / TOOLS.md          # Tríade contratual formal e independente do Agente 2
+│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health com MCP/security)
+│   ├── mcp_server.py / .mcp.json               # Servidor FastMCP (2 tools) e descoberta MCP isolada
+│   ├── seguranca.py                            # Prompt Injection indireto Guard, limites JSON e X-API-Key
+│   ├── agente_auditoria.py                     # Auditor real (RelatorioAuditoriaBrutoLLM + reconciliação)
+│   ├── subagente_penalidades.py                # Subagente isolado de cláusulas penais (POL-COMPLIANCE-2026-V2)
+│   ├── tools.py                                # @function_tool auditar_parametros_contratuais (3 faixas + 24m)
 │   ├── models.py                               # Schemas Pydantic v2 (RelatorioConformidade)
-│   ├── test_api.py                             # Suíte de testes REST do Agente 2
-│   ├── .claude/
-│   │   ├── settings.json                       # Regras allow / deny / ask e hooks (schema oficial)
-│   │   ├── hooks/                              # pre_tool_use.py e post_tool_use.py (exit code 2)
-│   │   ├── skills/auditoria-alcada-e-multa/SKILL.md
-│   │   └── agents/auditor-clausulas-penais.md
-│   ├── skills/auditoria-alcada-e-multa/SKILL.md
-│   └── subagents/                              # README.md + especialista_clausulas_penais.md
+│   ├── test_api.py / test_mcp_server.py        # Suítes REST (:8002) e MCP (stdio)
+│   └── .claude/                                # settings.json, hooks (exit 2), skills e subagente penalidades
 │
-├── workflows/                                  # WORKFLOWS n8n (TP4)
-│   ├── workflow_tp4_orquestrador_completo.json # Pipeline completo com polling, Merge e AI Agent Node
+├── workflows/                                  # WORKFLOWS n8n, VARIÁVEIS E TESTES REGRESSIVOS
+│   ├── workflow_tp5_orquestrador_producao.json # Pipeline produtivo (wfOrqTp5Contratos01, Vault + $env + Fallback)
+│   ├── workflow_tp5_error_handler.json         # Error Workflow dedicado (wfErrTp5Contratos01, Error Trigger)
+│   ├── workflow_tp4_orquestrador_completo.json # Pipeline base do TP4
 │   ├── subworkflow_polling_assincrono.json     # Sub-workflow modular reutilizável de polling
-│   ├── test_orquestracao_pipeline.py           # Validação estrutural JSON + execução E2E real
-│   ├── evidencia_execucao_orquestrador_tp4.json# Evidência consolidada da última execução E2E
-│   └── README.md                               # Documentação dos componentes e importação no n8n
+│   ├── n8n_variables_secrets.env.example       # Variáveis $env e segredos requeridos pelo n8n
+│   ├── fallback_e_gestao_falhas.md             # Matriz de fallbacks e resultados regressivos (REG-01..REG-04)
+│   ├── test_regressao_n8n_tp5.py               # Suíte de testes regressivos reais contra engine n8n
+│   ├── test_orquestracao_pipeline.py           # Validação estrutural e E2E do TP4
+│   ├── evidencia_execucao_n8n_tp5.json         # Evidência nativa do n8n v2.47.7 (executionId 29..33)
+│   └── README.md                               # Guia de operação dos workflows
 │
-├── scripts/                                    # AUDITORIA E TESTES DE GOVERNANÇA
+├── tests/                                      # DOCUMENTAÇÃO DOS TESTES REGRESSIVOS (TP5)
+│   ├── README.md                               # Índice da suíte regressiva (4/4 PASS)
+│   └── testes_regressivos_tp5.md               # Cenários REG-01..REG-04 com inputs, esperados e resultados
+│
+├── scripts/                                    # VERIFICAÇÃO DE CONTRATOS, HOOKS, MCP E SEGURANÇA
 │   ├── test_claude_hooks.py                    # Testes dos hooks PreToolUse (exit 2) e PostToolUse
-│   └── verificar_consistencia_especificacao.py # Auditoria automática Código ↔ CLAUDE.md/AGENTS.md
+│   ├── verificar_consistencia_especificacao.py # Auditoria Código ↔ CLAUDE.md + isolamento de AGENTS/TASK/TOOLS
+│   ├── gerar_evidencia_mcp_tp5.py              # Testes stdio dos dois servidores + smoke HTTP MCP (:8012)
+│   └── test_seguranca_qualidade_tp5.py         # Suíte adversarial (OWASP LLM01/API2/LLM07) e AST SQLite
 │
-├── evaluation/                                 # BENCHMARK E PIPELINE DE PROMPTS
-│   └── PIPELINE_PROMPTS_CONSOLIDADO.md
+├── evaluation/                                 # AVALIAÇÃO DE PROMPTS, QUALIDADE, SEGURANÇA E EVIDÊNCIAS
+│   ├── avaliacao_qualidade_seguranca_tp5.md    # Checklist de qualidade (Q-01..Q-12), vulnerabilidades e melhorias
+│   ├── evidencia_seguranca_qualidade_tp5.json  # Evidência da suíte adversarial e auditoria AST/MCP
+│   ├── evidencia_mcp_servers_tp5.json          # Evidência real stdio + streamable-http dos servidores FastMCP
+│   ├── evidencia_testes_regressivos_tp5.json   # Evidência consolidada dos testes regressivos n8n (REG-01..04)
+│   ├── PIPELINE_PROMPTS_CONSOLIDADO.md         # Diagnóstico comparativo e seleção da Variante V4
+│   └── comparativo_variantes_prrr.md           # Métricas A/B registradas
 │
-└── integration/                                # CONTRATOS FORMALIZADOS DE API
-    └── contrato_api_agentes.md
+└── integration/                                # CONTRATOS DE INTEGRAÇÃO REST E MCP
+    ├── contrato_api_agentes.md                 # Especificação REST assíncrona (/run, /status, /health)
+    └── contrato_mcp.md                         # Especificação formal FastMCP + Pydantic v2 (TP5)
 ```
 
 ---
 
-## 🚀 Como Executar os Microsserviços, Workflows e Testes
+## 🚀 Como Executar os Microsserviços, Servidores MCP, Workflows e Suítes de Verificação
 
 ### Pré-requisitos
-- Python 3.10+ (ambiente virtual `.venv` configurado na raiz)
-- Variáveis de ambiente em `.env` (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENROUTER_MODEL`)
+- Python 3.10+ (ambiente virtual `.venv` configurado na raiz) e n8n (`v2.47.7` utilizado nos testes de produção)
+- Variáveis configuradas em `.env` conforme [`.env.example`](.env.example) (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENROUTER_MODEL`; opcionalmente `AGENT1_API_KEY` e `AGENT2_API_KEY`)
 
-### 1. Iniciar os Microsserviços REST
+### 1. Iniciar os Microsserviços REST e Servidores MCP
 
 ```powershell
-# Terminal 1 — Agente 1 (Extrator, Porta 8001)
-uvicorn agent1.main:app --host 0.0.0.0 --port 8001 --reload
+# Terminal 1 — Agente 1 REST (Porta 8001)
+Set-Location agent1; ..\.venv\Scripts\python.exe -u -m uvicorn main:app --host 127.0.0.1 --port 8001
 
-# Terminal 2 — Agente 2 (Auditor de Conformidade, Porta 8002)
-uvicorn agent2.main:app --host 0.0.0.0 --port 8002 --reload
+# Terminal 2 — Agente 2 REST (Porta 8002)
+Set-Location agent2; ..\.venv\Scripts\python.exe -u -m uvicorn main:app --host 127.0.0.1 --port 8002
+
+# Opcional — Servidores FastMCP em modo streamable-http
+.\.venv\Scripts\python.exe agent1/mcp_server.py --transport streamable-http --host 127.0.0.1 --port 8011
+.\.venv\Scripts\python.exe agent2/mcp_server.py --transport streamable-http --host 127.0.0.1 --port 8012
 ```
-- Swagger Agente 1: `http://localhost:8001/docs`
-- Swagger Agente 2: `http://localhost:8002/docs`
+- Swagger Agente 1: `http://localhost:8001/docs` | Health: `http://localhost:8001/health`
+- Swagger Agente 2: `http://localhost:8002/docs` | Health: `http://localhost:8002/health`
 
-### 2. Executar as Suítes de Verificação Automatizada
+### 2. Executar as Suítes de Verificação Automatizada (TP5)
 
 ```powershell
-# 1. Validar configuração formal do Claude Code
+# 1. Validar configuração formal do Claude Code (raiz, agent1/ e agent2/)
 claude doctor
 
 # 2. Testar hooks PreToolUse (bloqueio exit=2) e PostToolUse
 .\.venv\Scripts\python.exe scripts/test_claude_hooks.py
 
-# 3. Auditar consistência entre código-fonte, skills, subagentes e CLAUDE.md/AGENTS.md
+# 3. Auditar consistência código ↔ contratos independentes (AGENTS.md, TASK.md, TOOLS.md, CLAUDE.md)
 .\.venv\Scripts\python.exe scripts/verificar_consistencia_especificacao.py
 
-# 4. Testar API REST dos dois agentes individualmente
-Set-Location agent1; ..\.venv\Scripts\python.exe test_api.py
-Set-Location agent2; ..\.venv\Scripts\python.exe test_api.py
+# 4. Testar servidores FastMCP (stdio + streamable-http :8012) e contratos Pydantic v2
+.\.venv\Scripts\python.exe scripts/gerar_evidencia_mcp_tp5.py
 
-# 5. Validar JSONs do n8n e executar orquestração assíncrona ponta a ponta
-.\.venv\Scripts\python.exe workflows/test_orquestracao_pipeline.py
+# 5. Executar suíte adversarial de segurança e qualidade (OWASP LLM01/API2/LLM07 + AST SQLite)
+.\.venv\Scripts\python.exe scripts/test_seguranca_qualidade_tp5.py
+
+# 6. Executar testes regressivos ponta a ponta no n8n real (wfOrqTp5Contratos01 + ErrorTrigger)
+.\.venv\Scripts\python.exe workflows/test_regressao_n8n_tp5.py
 ```
 
-### 3. Importar os Workflows no n8n
-1. Abra sua instância do n8n (ex.: `http://localhost:5678`).
-2. Vá em **Workflows** → **Import from File** e importe:
-   - [`workflows/subworkflow_polling_assincrono.json`](workflows/subworkflow_polling_assincrono.json)
-   - [`workflows/workflow_tp4_orquestrador_completo.json`](workflows/workflow_tp4_orquestrador_completo.json)
-3. Com ambos os serviços ativos nas portas `8001` e `8002`, clique em **Execute Workflow** para rodar o ciclo completo até o **AI Agent de Governança Estratégica**.
+### 3. Workflows n8n no Ambiente Local (`http://localhost:5678`)
+1. Consulte [`workflows/n8n_variables_secrets.env.example`](workflows/n8n_variables_secrets.env.example) e inicie o n8n com `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
+2. Importe e ative [`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json) (`wfErrTp5Contratos01`) e [`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json) (`wfOrqTp5Contratos01`).
+3. Dispare análises diretamente no webhook de produção: `POST http://localhost:5678/webhook/tp5-analise-contrato`.

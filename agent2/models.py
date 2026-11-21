@@ -56,4 +56,35 @@ class RelatorioConformidade(BaseModel):
             raise ValueError(
                 f"Soma dos itens ({total}) diverge do total de regras auditadas ({self.total_regras_auditadas})."
             )
+        if len(self.itens_auditados) != self.total_regras_auditadas:
+            raise ValueError(
+                f"Quantidade de itens em itens_auditados ({len(self.itens_auditados)}) diverge de "
+                f"total_regras_auditadas ({self.total_regras_auditadas})."
+            )
+        cnt_conforme = sum(1 for item in self.itens_auditados if item.status == StatusConformidade.CONFORME)
+        cnt_alerta = sum(1 for item in self.itens_auditados if item.status == StatusConformidade.ALERTA)
+        cnt_nao_conforme = sum(1 for item in self.itens_auditados if item.status == StatusConformidade.NAO_CONFORME)
+        if (cnt_conforme, cnt_alerta, cnt_nao_conforme) != (
+            self.itens_conformes,
+            self.itens_alerta,
+            self.itens_nao_conformes,
+        ):
+            raise ValueError(
+                "Contadores (itens_conformes, itens_alerta, itens_nao_conformes) divergem dos status "
+                "realmente presentes em itens_auditados."
+            )
         return self
+
+
+class RelatorioAuditoriaBrutoLLM(BaseModel):
+    """Schema intermediário para captura segura da síntese do LLM antes da reconciliação determinística."""
+    contrato_titulo: str = Field(..., description="Título do contrato analisado.")
+    score_conformidade: float = Field(..., ge=0.0, le=100.0)
+    nivel_risco_geral: NivelRisco = Field(..., description="Classificação consolidada do risco do contrato.")
+    total_regras_auditadas: int = Field(..., ge=1)
+    itens_conformes: int = Field(..., ge=0)
+    itens_alerta: int = Field(..., ge=0)
+    itens_nao_conformes: int = Field(..., ge=0)
+    itens_auditados: List[ItemAuditoria] = Field(default_factory=list)
+    recomendacoes_mitigacao: List[str] = Field(default_factory=list)
+    parecer_executivo_markdown: str = Field(..., description="Resumo formal formatado em Markdown.")

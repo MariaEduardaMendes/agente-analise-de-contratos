@@ -9,16 +9,15 @@
       "Bash(git diff*)",
       "Bash(python test_api.py*)",
       "Bash(python agente_auditoria.py*)",
-      "Bash(python subagente_penalidades.py*)"
+      "Bash(python subagente_penalidades.py*)",
+      "Bash(python test_mcp_server.py*)",
+      "Bash(python mcp_server.py*)"
     ],
     "deny": [
       "Read(.env*)",
       "Edit(.env*)",
-      "Write(.env*)",
       "Edit(../agent1/**)",
-      "Write(../agent1/**)",
       "Edit(**/agent1/**)",
-      "Write(**/agent1/**)",
       "Bash(*agent1*)",
       "Bash(rm -rf *)",
       "Bash(del /f /q *)",
@@ -27,11 +26,10 @@
     ],
     "ask": [
       "Edit(tools.py)",
-      "Write(tools.py)",
       "Edit(models.py)",
-      "Write(models.py)",
       "Edit(main.py)",
-      "Write(main.py)",
+      "Edit(mcp_server.py)",
+      "Edit(seguranca.py)",
       "Bash(pip install*)",
       "Bash(git push*)"
     ]

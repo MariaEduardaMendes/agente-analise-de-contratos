@@ -56,20 +56,49 @@ def verificar_agente1():
     print("\n--- Verificando Consistência do Agente 1 (Extrator) ---")
     sys.path.insert(0, str(root_dir / "agent1"))
 
-    # 1. Endpoints FastAPI
+    # 1. Endpoints FastAPI e Seguranca
+    from fastapi.testclient import TestClient
     from agent1.main import app as app1
     rotas1 = {route.path: [m for m in route.methods] for route in app1.routes if hasattr(route, "methods")}
     assert "/run" in rotas1 and "POST" in rotas1["/run"], "Endpoint POST /run ausente no Agente 1"
     assert "/status/{task_id}" in rotas1 and "GET" in rotas1["/status/{task_id}"], "Endpoint GET /status/{task_id} ausente no Agente 1"
     assert "/health" in rotas1 and "GET" in rotas1["/health"], "Endpoint GET /health ausente no Agente 1"
-    print(" -> [OK] Endpoints REST /run, /status/{task_id} e /health conferem com a especificação.")
+    health1 = TestClient(app1).get("/health").json()
+    assert "mcp_server" in health1 and "security" in health1, "Metadados mcp_server/security ausentes em /health do Agente 1"
+    import agent1.seguranca as sec1
+    assert hasattr(sec1, "sanitizar_minuta_contratual") and hasattr(sec1, "verificar_api_key")
+    assert "agent2" not in (root_dir / "agent1" / "seguranca.py").read_text(encoding="utf-8").lower()
+    print(" -> [OK] Endpoints REST /run, /status/{task_id}, /health (mcp_server + security) e seguranca.py conferem com a especificação.")
 
-    # 2. Tools
+    # 2. Tools e Servidor MCP (FastMCP + schemas Pydantic v2)
     import agent1.tools as tools1
     assert hasattr(tools1, "normalizar_prazos_e_datas"), "Tool normalizar_prazos_e_datas ausente"
     assert hasattr(tools1, "extrair_e_validar_tabela_financeira"), "Tool extrair_e_validar_tabela_financeira ausente"
     assert hasattr(tools1, "consultar_cadastro_fornecedor"), "Tool consultar_cadastro_fornecedor ausente"
     print(" -> [OK] Ferramentas @function_tool existem e estão documentadas.")
+
+    from fastmcp import FastMCP
+    import agent1.mcp_server as mcp1
+    assert isinstance(mcp1.mcp, FastMCP), "agent1.mcp_server.mcp deve ser instancia de FastMCP"
+    for schema_nome in (
+        "NormalizarPrazosInput",
+        "NormalizarPrazosOutput",
+        "ValidarTabelaFinanceiraInput",
+        "ValidarTabelaFinanceiraOutput",
+        "ConsultarFornecedorInput",
+        "ConsultarFornecedorOutput",
+    ):
+        assert hasattr(mcp1, schema_nome), f"Schema MCP {schema_nome} ausente em agent1/mcp_server.py"
+    for tool_nome in (
+        "normalizar_prazos_e_datas",
+        "extrair_e_validar_tabela_financeira",
+        "consultar_cadastro_fornecedor",
+    ):
+        assert hasattr(mcp1, tool_nome), f"Tool MCP {tool_nome} ausente em agent1/mcp_server.py"
+    mcp_cfg1 = json.loads((root_dir / "agent1" / ".mcp.json").read_text(encoding="utf-8"))
+    assert "agente1-extracao" in mcp_cfg1.get("mcpServers", {}), "agent1/.mcp.json invalido"
+    assert "agent2" not in json.dumps(mcp_cfg1).lower(), "Violacao de fronteira em agent1/.mcp.json"
+    print(" -> [OK] Servidor MCP FastMCP, 6 schemas Pydantic e .mcp.json validados no Agente 1.")
 
     # 3. Models
     import agent1.models as models1
@@ -106,23 +135,60 @@ def verificar_agente1():
         assert sub_yaml.get("model"), f"Campo model ausente em {subp}"
     print(" -> [OK] Subagente validador-cadastral-fornecedor validado em subagents/ e .claude/agents/.")
 
+    # 7. Contratos formais independentes (AGENTS.md, TASK.md, TOOLS.md) sem acoplamento ao Agente 2
+    for doc_nome in ("AGENTS.md", "TASK.md", "TOOLS.md"):
+        doc_path = root_dir / "agent1" / doc_nome
+        assert doc_path.exists(), f"Contrato agent1/{doc_nome} ausente"
+        conteudo = doc_path.read_text(encoding="utf-8")
+        assert len(conteudo.strip()) > 300, f"Contrato agent1/{doc_nome} incompleto"
+        for termo_proibido in ("auditar_parametros_contratuais", "RelatorioConformidade", ":8002", ":8012", "agent2"):
+            assert termo_proibido not in conteudo.lower() and termo_proibido not in conteudo, (
+                f"Contaminacao cruzada '{termo_proibido}' detectada em agent1/{doc_nome}"
+            )
+    print(" -> [OK] Contratos independentes agent1/AGENTS.md, TASK.md e TOOLS.md validados sem acoplamento.")
+
 
 def verificar_agente2():
     print("\n--- Verificando Consistência do Agente 2 (Auditor) ---")
     sys.path.insert(0, str(root_dir / "agent2"))
 
-    # 1. Endpoints FastAPI
+    # 1. Endpoints FastAPI e Seguranca
+    from fastapi.testclient import TestClient
     from agent2.main import app as app2
     rotas2 = {route.path: [m for m in route.methods] for route in app2.routes if hasattr(route, "methods")}
     assert "/run" in rotas2 and "POST" in rotas2["/run"], "Endpoint POST /run ausente no Agente 2"
     assert "/status/{task_id}" in rotas2 and "GET" in rotas2["/status/{task_id}"], "Endpoint GET /status/{task_id} ausente no Agente 2"
     assert "/health" in rotas2 and "GET" in rotas2["/health"], "Endpoint GET /health ausente no Agente 2"
-    print(" -> [OK] Endpoints REST /run, /status/{task_id} e /health conferem com a especificação.")
+    health2 = TestClient(app2).get("/health").json()
+    assert "mcp_server" in health2 and "security" in health2, "Metadados mcp_server/security ausentes em /health do Agente 2"
+    import agent2.seguranca as sec2
+    assert hasattr(sec2, "sanitizar_payload_contrato") and hasattr(sec2, "verificar_api_key")
+    assert "agent1" not in (root_dir / "agent2" / "seguranca.py").read_text(encoding="utf-8").lower()
+    print(" -> [OK] Endpoints REST /run, /status/{task_id}, /health (mcp_server + security) e seguranca.py conferem com a especificação.")
 
-    # 2. Tools
+    # 2. Tools e Servidor MCP (FastMCP + schemas Pydantic v2)
     import agent2.tools as tools2
     assert hasattr(tools2, "auditar_parametros_contratuais"), "Tool auditar_parametros_contratuais ausente"
     print(" -> [OK] Ferramenta @function_tool auditar_parametros_contratuais existe e está documentada.")
+
+    from fastmcp import FastMCP
+    import agent2.mcp_server as mcp2
+    assert isinstance(mcp2.mcp, FastMCP), "agent2.mcp_server.mcp deve ser instancia de FastMCP"
+    for schema_nome in (
+        "AuditarParametrosInput",
+        "AuditarParametrosOutput",
+        "PoliticaComplianceOutput",
+    ):
+        assert hasattr(mcp2, schema_nome), f"Schema MCP {schema_nome} ausente em agent2/mcp_server.py"
+    for tool_nome in (
+        "auditar_parametros_contratuais",
+        "consultar_politica_compliance",
+    ):
+        assert hasattr(mcp2, tool_nome), f"Tool MCP {tool_nome} ausente em agent2/mcp_server.py"
+    mcp_cfg2 = json.loads((root_dir / "agent2" / ".mcp.json").read_text(encoding="utf-8"))
+    assert "agente2-compliance" in mcp_cfg2.get("mcpServers", {}), "agent2/.mcp.json invalido"
+    assert "agent1" not in json.dumps(mcp_cfg2).lower(), "Violacao de fronteira em agent2/.mcp.json"
+    print(" -> [OK] Servidor MCP FastMCP, 3 schemas Pydantic e .mcp.json validados no Agente 2.")
 
     # 3. Models
     import agent2.models as models2
@@ -157,6 +223,26 @@ def verificar_agente2():
         assert sub_yaml.get("model"), f"Campo model ausente em {subp}"
     print(" -> [OK] Subagente auditor-clausulas-penais validado em subagents/ e .claude/agents/.")
 
+    # 7. Contratos formais independentes (AGENTS.md, TASK.md, TOOLS.md) sem acoplamento ao Agente 1
+    for doc_nome in ("AGENTS.md", "TASK.md", "TOOLS.md"):
+        doc_path = root_dir / "agent2" / doc_nome
+        assert doc_path.exists(), f"Contrato agent2/{doc_nome} ausente"
+        conteudo = doc_path.read_text(encoding="utf-8")
+        assert len(conteudo.strip()) > 300, f"Contrato agent2/{doc_nome} incompleto"
+        for termo_proibido in (
+            "normalizar_prazos_e_datas",
+            "extrair_e_validar_tabela_financeira",
+            "consultar_cadastro_fornecedor",
+            "DadosContratoExtraido",
+            ":8001",
+            ":8011",
+            "agent1",
+        ):
+            assert termo_proibido not in conteudo.lower() and termo_proibido not in conteudo, (
+                f"Contaminacao cruzada '{termo_proibido}' detectada em agent2/{doc_nome}"
+            )
+    print(" -> [OK] Contratos independentes agent2/AGENTS.md, TASK.md e TOOLS.md validados sem acoplamento.")
+
 
 def main():
     print("=" * 80)
@@ -184,6 +270,13 @@ def main():
     if res2.returncode != 0:
         print(res2.stderr)
         sys.exit(res2.returncode)
+
+    # Garante que nao foi criado contrato unificado na raiz misturando os dois agentes
+    for doc_raiz in ("AGENTS.md", "TASK.md", "TOOLS.md"):
+        assert not (root_dir / doc_raiz).exists(), (
+            f"Contrato unificado proibido encontrado na raiz: {doc_raiz}"
+        )
+    print("\n -> [OK] Ausencia de contrato unificado na raiz confirmada (contratos isolados por agente).")
 
     print("=" * 80)
     print("RESULTADO: 100% DE CONSISTÊNCIA ENTRE ESPECIFICAÇÃO E CÓDIGO FONTE!")

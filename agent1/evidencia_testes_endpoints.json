@@ -6,32 +6,32 @@
       "texto_contrato": "CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL\n\nPelo presente instrumento particular, d... [truncado]"
     },
     "response_body": {
-      "task_id": "f36a3742-c377-4a49-b14e-1c04b44d39d6",
+      "task_id": "bd9f028a-d5c6-446f-9654-e1017ea476f0",
       "status": "pending",
       "message": "Processamento de extração iniciado com sucesso em segundo plano."
     }
   },
   "get_status_done": {
-    "endpoint": "GET /status/f36a3742-c377-4a49-b14e-1c04b44d39d6",
+    "endpoint": "GET /status/bd9f028a-d5c6-446f-9654-e1017ea476f0",
     "status_code": 200,
     "response_body": {
-      "task_id": "f36a3742-c377-4a49-b14e-1c04b44d39d6",
+      "task_id": "bd9f028a-d5c6-446f-9654-e1017ea476f0",
       "status": "done",
-      "created_at": 1794537838.1941533,
-      "completed_at": 1794537852.0179276,
+      "created_at": 1795296971.5009758,
+      "completed_at": 1795296985.107599,
       "data": {
         "titulo": "CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL",
         "contratante": {
           "nome": "TechSolutions Ltda.",
           "cnpj_cpf": "12.345.678/0001-90",
-          "papel": "contratante"
+          "papel": "CONTRATANTE"
         },
         "contratada": {
           "nome": "Alfa Consultoria em IA S.A.",
           "cnpj_cpf": "98.765.432/0001-10",
-          "papel": "contratada"
+          "papel": "CONTRATADA"
         },
-        "objeto": "prestação de serviços técnicos especializados para o desenvolvimento, integração e suporte de um sistema de inteligência artificial multi-agentes focado em análise de conformidade e extração de dados de documentos jurídicos",
+        "objeto": "Desenvolvimento, integração e suporte de um sistema de inteligência artificial multi‑agentes focado em análise de conformidade e extração de dados de documentos jurídicos.",
         "financeiro": {
           "moeda": "BRL",
           "valor_total_brl": 45000.0,
@@ -40,20 +40,20 @@
           "periodicidade": "mensal",
           "soma_consistente": true,
           "discrepancia_centavos": 0.0,
-          "cronograma_resumo": "3 parcelas mensais de R$ 15.000,00, primeira em 15/09/2026"
+          "cronograma_resumo": "3 parcelas de R$ 15.000,00 (mensal)"
         },
         "vigencia": {
           "data_inicio_iso": "2026-09-01",
           "data_fim_calculada_iso": "2027-03-01",
           "vigencia_meses": 6,
-          "dias_corridos_totais": 183,
+          "dias_corridos_totais": 181,
           "aviso_previo_dias": 30,
-          "vigencia_formatada": "01/09/2026 até 01/03/2027"
+          "vigencia_formatada": "De 2026-09-01 a 2027-03-01 (6 meses / 181 dias)"
         },
         "penalidades": {
           "percentual_multa_rescisoria": 20.0,
           "base_calculo": "valor remanescente do contrato",
-          "gatilho_aplicacao": "aplica-se em caso de rescisão imotivada antes do término do prazo"
+          "gatilho_aplicacao": "Na hipótese de rescisão imotivada por iniciativa de qualquer das partes antes do término do prazo estipulado, a parte rescindente pagará à outra uma multa compensatória equivalente a 20 % do valor remanescente do contrato."
         },
         "fornecedor_homologado": {
           "cnpj": "98.765.432/0001-10",

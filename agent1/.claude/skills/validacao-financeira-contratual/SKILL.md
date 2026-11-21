@@ -37,12 +37,12 @@ Esta skill provê as diretrizes e procedimentos determinísticos para leitura, d
   ```
 
 ## 3. Regras de Interpretação
-1. **Prioridade Numérica:** Em caso de conflito textual simples, privilegie o valor explícito em moeda corrente (ex: `R$ 120.000,00`).
+1. **Prioridade Numérica e Guardas:** Exige `valor_total > 0`, `parcelas_qtd >= 1` e `valor_parcela > 0`. Em caso de conflito textual simples, privilegie o valor explícito em moeda corrente (ex: `R$ 120.000,00`).
 2. **Cálculo de Consistência:**
    $$\text{soma\_parcelas} = \text{parcelas\_qtd} \times \text{valor\_parcela}$$
    $$\text{discrepancia} = |\text{valor\_total} - \text{soma\_parcelas}|$$
-   Se $\text{discrepancia} \le 0.05$, `soma_consistente = True`. Caso contrário, sinalizar inconsistência com o valor da discrepância.
-3. **Periodicidade Padrão:** Na ausência de menção explícita de periodicidade, adote `"mensal"`.
+   Se $\text{discrepancia} \le 0.05$, `soma_consistente = True`. Caso contrário, sinalizar inconsistência com `discrepancia_centavos` inteiro exato.
+3. **Periodicidade Padrão:** Na ausência de menção explícita de periodicidade, adote `"mensal"` (normalizada em minúsculas).
 
 ## 4. Schema de Saída (JSON / Pydantic)
 ```json
@@ -53,8 +53,8 @@ Esta skill provê as diretrizes e procedimentos determinísticos para leitura, d
   "valor_parcela_brl": 10000.0,
   "periodicidade": "mensal",
   "soma_consistente": true,
-  "discrepancia_centavos": 0.0,
-  "cronograma_resumo": "12x de R$ 10.000,00 mensais"
+  "discrepancia_centavos": 0,
+  "cronograma_resumo": "12 parcelas de R$ 10.000,00 (mensal)"
 }
 ```
 

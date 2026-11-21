@@ -1,0 +1,135 @@
+{
+  "gerado_em_utc": "2026-11-21T22:22:39.555781+00:00",
+  "etapa": "TP5 - Avaliacao de Qualidade e Seguranca",
+  "controles_validados": {
+    "VULN_01_e_02_agente_1": {
+      "status": "PASS",
+      "zero_falsos_positivos_contratos_reais": true,
+      "alertas_prompt_injection_bloqueados": [
+        "override_instrucoes_en",
+        "exposicao_system_prompt",
+        "spoofing_role_prompt",
+        "manipulacao_retorno_campo"
+      ],
+      "error_redaction_sample": "Falha OpenRouter [REDACTADO_API_KEY] Bearer [REDACTADO] API_KEY=[REDACTADO]",
+      "http_401_sem_chave": true,
+      "http_401_chave_invalida": true,
+      "http_404_autenticado": true,
+      "http_202_autenticado": true,
+      "http_422_payload_gigante": true,
+      "fronteira_sem_agent2": true
+    },
+    "VULN_01_e_02_agente_2": {
+      "status": "PASS",
+      "alertas_prompt_injection_indireto": [
+        "override_instrucoes_en",
+        "bypass_governanca_compliance",
+        "spoofing_role_prompt",
+        "manipulacao_veredicto",
+        "exfiltracao_env"
+      ],
+      "recomendacoes_seguras_filtradas": [
+        "Submeter o contrato a ratificacao da Diretoria Executiva."
+      ],
+      "rejeicao_json_profundo_422": true,
+      "http_422_payload_gigante": true,
+      "http_401_sem_chave_e_invalida": true,
+      "http_404_e_202_autenticados": true,
+      "fronteira_sem_agent1": true
+    },
+    "SQL_parametrizado_sqlite": {
+      "arquivo": "agent1/memoria_rag.py",
+      "total_calls_execute": 14,
+      "queries_dinamicas_inseguras": 0,
+      "status": "PASS"
+    },
+    "VULN_03_function_tools": {
+      "status": "PASS",
+      "function_tools_auditadas": [
+        {
+          "arquivo": "agent1/tools.py",
+          "funcao": "normalizar_prazos_e_datas"
+        },
+        {
+          "arquivo": "agent1/tools.py",
+          "funcao": "extrair_e_validar_tabela_financeira"
+        },
+        {
+          "arquivo": "agent1/tools.py",
+          "funcao": "consultar_cadastro_fornecedor"
+        },
+        {
+          "arquivo": "agent1/memoria_rag.py",
+          "funcao": "buscar_precedentes_contratuais_rag"
+        },
+        {
+          "arquivo": "agent2/tools.py",
+          "funcao": "auditar_parametros_contratuais"
+        }
+      ]
+    },
+    "VULN_03_mcp_stdio_agente_1": {
+      "agente": "agent1",
+      "status": "PASS",
+      "tools": [
+        {
+          "name": "normalizar_prazos_e_datas",
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true,
+          "open_world_hint": false,
+          "additionalProperties": false,
+          "poisoning_patterns_found": 0
+        },
+        {
+          "name": "extrair_e_validar_tabela_financeira",
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true,
+          "open_world_hint": false,
+          "additionalProperties": false,
+          "poisoning_patterns_found": 0
+        },
+        {
+          "name": "consultar_cadastro_fornecedor",
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true,
+          "open_world_hint": false,
+          "additionalProperties": false,
+          "poisoning_patterns_found": 0
+        }
+      ]
+    },
+    "VULN_03_mcp_stdio_agente_2": {
+      "agente": "agent2",
+      "status": "PASS",
+      "tools": [
+        {
+          "name": "auditar_parametros_contratuais",
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true,
+          "open_world_hint": false,
+          "additionalProperties": false,
+          "poisoning_patterns_found": 0
+        },
+        {
+          "name": "consultar_politica_compliance",
+          "read_only_hint": true,
+          "destructive_hint": false,
+          "idempotent_hint": true,
+          "open_world_hint": false,
+          "additionalProperties": false,
+          "poisoning_patterns_found": 0
+        }
+      ]
+    }
+  },
+  "resumo": {
+    "status_geral": "PASS",
+    "vulnerabilidades_mitigadas_testadas": 3,
+    "mcp_tools_readonly_verificadas": 5,
+    "chamadas_llm_externas": 0
+  }
+}

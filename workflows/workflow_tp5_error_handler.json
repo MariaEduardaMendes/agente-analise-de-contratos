@@ -1,0 +1,210 @@
+{
+  "id": "wfErrTp5Contratos01",
+  "name": "TP5 - Error Workflow (Observabilidade e Roteamento de Falhas)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ],
+      "id": "node-tp5-err-trigger",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extrai contexto da falha capturada pelo Error Trigger, redacta credenciais\n// e lê variáveis de roteamento via $env sem expor segredos hardcoded.\nlet envVars = {};\ntry {\n  envVars = $env || {};\n} catch (e) {\n  envVars = {};\n}\n\nconst evento = $json || {};\nconst execInfo = evento.execution || {};\nconst wfInfo = evento.workflow || {};\nconst errInfo = execInfo.error || {};\n\nconst ultimoNo = String(execInfo.lastNodeExecuted || \"DESCONHECIDO\");\nconst msgBruta = String(errInfo.message || errInfo.description || \"Erro não especificado na execução do workflow.\");\n\n// Redação defensiva caso qualquer exceção HTTP contenha tokens ou chaves\nconst msgSanitizada = msgBruta\n  .replace(/sk-[A-Za-z0-9._-]{8,}/g, \"[REDACTADO_API_KEY]\")\n  .replace(/Bearer\\s+[A-Za-z0-9._\\-+/=]{6,}/gi, \"Bearer [REDACTADO]\")\n  .slice(0, 600);\n\nlet origemClassificada = \"ORQUESTRADOR_N8N\";\nlet severidade = \"ALTA\";\nif (/Agente 1|AGENTE_1/i.test(ultimoNo) || /AGENTE_1_FALHA|8001/i.test(msgSanitizada)) {\n  origemClassificada = \"AGENTE_1_EXTRACAO\";\n  severidade = \"CRITICA\";\n} else if (/Agente 2|AGENTE_2/i.test(ultimoNo) || /AGENTE_2_FALHA|8002/i.test(msgSanitizada)) {\n  origemClassificada = \"AGENTE_2_CONFORMIDADE\";\n  severidade = \"CRITICA\";\n} else if (/AI Agent|LLM Chat/i.test(ultimoNo)) {\n  origemClassificada = \"AI_GOVERNANCA\";\n  severidade = \"MEDIA\";\n}\n\nif (/timeout|ECONNREFUSED|ENOTFOUND|network/i.test(msgSanitizada)) {\n  severidade = \"CRITICA\";\n}\n\nconst destinoWebhook = envVars.N8N_ALERT_WEBHOOK_URL || \"http://127.0.0.1:8099/alertas\";\nconst canalAlerta = envVars.N8N_ALERT_CHANNEL || \"#alertas-contratos-prod\";\nconst ambiente = envVars.APP_ENV || \"production\";\n\nreturn [{\n  json: {\n    evento: \"FALHA_PIPELINE_CONTRATOS\",\n    ambiente,\n    canal_alerta: canalAlerta,\n    destino_webhook: destinoWebhook,\n    severidade,\n    origem_classificada: origemClassificada,\n    workflow_id: wfInfo.id || null,\n    workflow_nome: wfInfo.name || null,\n    execution_id_origem: execInfo.id || null,\n    execution_mode: execInfo.mode || null,\n    ultimo_no_executado: ultimoNo,\n    mensagem_erro_sanitizada: msgSanitizada,\n    acao_recomendada: origemClassificada === \"AGENTE_1_EXTRACAO\"\n      ? \"Verificar disponibilidade do Agente 1 (porta 8001 / logs FastAPI) e reprocessar contrato.\"\n      : origemClassificada === \"AGENTE_2_CONFORMIDADE\"\n        ? \"Verificar disponibilidade do Agente 2 (porta 8002 / logs FastAPI) antes de aprovar o contrato.\"\n        : \"Inspecionar histórico de execução no n8n e logs dos serviços auxiliares.\",\n    registrado_em: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        240
+      ],
+      "id": "node-tp5-err-classify",
+      "name": "Classificar Falha e Montar Alerta"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-err-sev",
+              "leftValue": "={{ $json.severidade === 'CRITICA' || $json.severidade === 'ALTA' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        240
+      ],
+      "id": "node-tp5-err-if-sev",
+      "name": "Severidade Crítica ou Alta?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.destino_webhook }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        140
+      ],
+      "id": "node-tp5-err-notify-webhook",
+      "name": "Notificar Webhook de Alertas"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Registra severidade média localmente sem acionar paginação crítica de plantão\nreturn [{\n  json: {\n    notificacao_webhook_enviada: false,\n    modo_registro: \"LOG_SEVERIDADE_MEDIA\",\n    incidente: $json\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        360
+      ],
+      "id": "node-tp5-err-log-medio",
+      "name": "Registrar Alerta Operacional (Log)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolida o desfecho do tratamento de incidente para rastreabilidade no runData\nconst alertaOriginal = $('Classificar Falha e Montar Alerta').first().json;\nconst payloadAtual = $json || {};\nconst erroWebhook = payloadAtual.error ? String(payloadAtual.error) : null;\n\nreturn [{\n  json: {\n    status_error_workflow: \"PROCESSADO\",\n    severidade: alertaOriginal.severidade,\n    origem_classificada: alertaOriginal.origem_classificada,\n    canal_alerta: alertaOriginal.canal_alerta,\n    execution_id_origem: alertaOriginal.execution_id_origem,\n    notificacao_entregue: erroWebhook === null && payloadAtual.notificacao_webhook_enviada !== false,\n    detalhe_entrega: erroWebhook || payloadAtual.status || payloadAtual.modo_registro || \"OK\",\n    alerta: alertaOriginal\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        240
+      ],
+      "id": "node-tp5-err-consolidar",
+      "name": "Consolidar Registro do Incidente"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Classificar Falha e Montar Alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Falha e Montar Alerta": {
+      "main": [
+        [
+          {
+            "node": "Severidade Crítica ou Alta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Severidade Crítica ou Alta?": {
+      "main": [
+        [
+          {
+            "node": "Notificar Webhook de Alertas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Alerta Operacional (Log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Webhook de Alertas": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Registro do Incidente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Alerta Operacional (Log)": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Registro do Incidente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "tp5-error-wf-0001-0000-000000000001",
+  "meta": {
+    "instanceId": "pb-agentes-ia-tp5-error-handler"
+  },
+  "tags": [
+    {
+      "name": "TP5"
+    },
+    {
+      "name": "ErrorHandler"
+    },
+    {
+      "name": "Observabilidade"
+    }
+  ]
+}

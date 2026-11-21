@@ -1,0 +1,983 @@
+{
+  "gerado_em_utc": "2026-11-21T22:04:32.150188+00:00",
+  "etapa": "TP5 - Servidor MCP com FastMCP e Schemas Pydantic v2",
+  "ambiente": {
+    "python": "3.14.4",
+    "fastmcp": "4.2.4",
+    "mcp": "2.3.0",
+    "pydantic": "2.13.4"
+  },
+  "servidores_stdio": {
+    "agent1": {
+      "servidor": "agente1-extracao-contratos",
+      "transporte": "stdio",
+      "tools_descobertas": [
+        {
+          "name": "consultar_cadastro_fornecedor",
+          "description": "Consulta a tabela relacional corporativa cadastro_fornecedores no SQLite para verificar situacao cadastral, score de compliance, limite de alcada homologado e restricoes juridicas.",
+          "inputSchema": {
+            "properties": {
+              "dados": {
+                "description": "Parametro de consulta ao cadastro relacional corporativo de fornecedores.",
+                "properties": {
+                  "cnpj_cpf": {
+                    "description": "CNPJ (14 digitos) ou CPF (11 digitos), pontuado ou somente digitos.",
+                    "minLength": 11,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cnpj_cpf"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "dados"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "properties": {
+              "encontrado": {
+                "description": "Indica se o fornecedor foi localizado na base homologada.",
+                "type": "boolean"
+              },
+              "cnpj": {
+                "description": "CNPJ ou CPF consultado.",
+                "type": "string"
+              },
+              "razao_social": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Razao social oficial cadastrada."
+              },
+              "nome_fantasia": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nome fantasia do fornecedor."
+              },
+              "situacao_cadastral": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Situacao cadastral (ex.: ATIVA, SUSPENSA)."
+              },
+              "score_compliance": {
+                "anyOf": [
+                  {
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Score historico de compliance corporativo (0 a 100)."
+              },
+              "limite_alcada_brl": {
+                "anyOf": [
+                  {
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Limite financeiro de alcada homologado para o fornecedor em BRL."
+              },
+              "categoria_risco": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Classificacao de risco cadastral."
+              },
+              "data_homologacao": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Data de homologacao no cadastro."
+              },
+              "restricoes_juridicas": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Apontamentos ou restricoes CEIS/CNJ."
+              },
+              "mensagem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Mensagem informativa quando nao encontrado."
+              }
+            },
+            "required": [
+              "encontrado",
+              "cnpj"
+            ],
+            "type": "object",
+            "description": "Registro cadastral e de compliance recuperado do SQLite corporativo."
+          }
+        },
+        {
+          "name": "extrair_e_validar_tabela_financeira",
+          "description": "Valida a consistencia matematica entre o valor global do contrato e o produto das parcelas, retornando discrepancia em centavos inteiros e resumo formatado no padrao BRL.",
+          "inputSchema": {
+            "properties": {
+              "dados": {
+                "description": "Parametros de entrada para auditoria matematica do cronograma financeiro.",
+                "properties": {
+                  "valor_total": {
+                    "description": "Valor global do contrato em Reais (BRL > 0).",
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  "parcelas_qtd": {
+                    "description": "Quantidade total de parcelas (>= 1).",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "valor_parcela": {
+                    "description": "Valor unitario de cada parcela em Reais (BRL > 0).",
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  "periodicidade": {
+                    "default": "mensal",
+                    "description": "Periodicidade das parcelas (ex.: 'mensal', 'trimestral', 'por_etapa').",
+                    "minLength": 2,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "valor_total",
+                  "parcelas_qtd",
+                  "valor_parcela"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "dados"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "properties": {
+              "moeda": {
+                "description": "Codigo ISO da moeda contratual (BRL).",
+                "type": "string"
+              },
+              "valor_total_brl": {
+                "description": "Valor global arredondado para 2 casas decimais.",
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              "parcelas_quantidade": {
+                "description": "Quantidade de parcelas informada.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "valor_parcela_brl": {
+                "description": "Valor unitario da parcela arredondado.",
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              "periodicidade": {
+                "description": "Periodicidade normalizada em minusculas.",
+                "type": "string"
+              },
+              "soma_parcelas_calculada": {
+                "description": "Produto parcelas_quantidade * valor_parcela_brl.",
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              "soma_consistente": {
+                "description": "True se a diferenca absoluta for <= R$ 0,05.",
+                "type": "boolean"
+              },
+              "discrepancia_centavos": {
+                "description": "Diferenca matematica exata em centavos inteiros.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cronograma_resumo": {
+                "description": "Resumo monetario formatado no padrao PT-BR (R$ ...).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "moeda",
+              "valor_total_brl",
+              "parcelas_quantidade",
+              "valor_parcela_brl",
+              "periodicidade",
+              "soma_parcelas_calculada",
+              "soma_consistente",
+              "discrepancia_centavos",
+              "cronograma_resumo"
+            ],
+            "type": "object",
+            "description": "Resultado da validacao matematica e formatacao BRL das parcelas."
+          }
+        },
+        {
+          "name": "normalizar_prazos_e_datas",
+          "description": "Normaliza datas contratuais (DD/MM/AAAA, YYYY-MM-DD, timestamps ISO ou por extenso em PT-BR) para ISO-8601 estrito, calcula data de termino pelo calendario real (calendar.monthrange) e retorna dias corridos exatos.",
+          "inputSchema": {
+            "properties": {
+              "dados": {
+                "description": "Parametros de entrada para normalizacao de vigencia contratual.",
+                "properties": {
+                  "data_inicio_str": {
+                    "description": "Data de inicio contratual em DD/MM/AAAA, YYYY-MM-DD, timestamp ISO-8601 ou por extenso em portugues (ex.: '15/01/2026', '1º de setembro de 2026').",
+                    "minLength": 6,
+                    "type": "string"
+                  },
+                  "meses_vigencia": {
+                    "description": "Duracao contratual em numero inteiro de meses (1 a 600).",
+                    "maximum": 600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "dias_aviso_previo": {
+                    "default": 30,
+                    "description": "Prazo de aviso previo para rescisao em dias corridos (0 a 365).",
+                    "maximum": 365,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "data_inicio_str",
+                  "meses_vigencia"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "dados"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "properties": {
+              "data_inicio_iso": {
+                "description": "Data de inicio no formato estrito YYYY-MM-DD.",
+                "type": "string"
+              },
+              "data_fim_calculada_iso": {
+                "description": "Data de termino calculada no formato estrito YYYY-MM-DD.",
+                "type": "string"
+              },
+              "vigencia_meses": {
+                "description": "Vigencia em meses.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "dias_corridos_totais": {
+                "description": "Dias corridos exatos entre inicio e termino.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "aviso_previo_dias": {
+                "description": "Aviso previo em dias corridos.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "vigencia_formatada": {
+                "description": "Descricao consolidada da vigencia contratual.",
+                "type": "string"
+              },
+              "data_fallback_aplicado": {
+                "description": "Indica se houve fallback por impossibilidade de parsing da data informada.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "data_inicio_iso",
+              "data_fim_calculada_iso",
+              "vigencia_meses",
+              "dias_corridos_totais",
+              "aviso_previo_dias",
+              "vigencia_formatada",
+              "data_fallback_aplicado"
+            ],
+            "type": "object",
+            "description": "Resultado normalizado da vigencia contratual em ISO-8601."
+          }
+        }
+      ],
+      "casos_validos": {
+        "normalizar_prazos_extenso_ptbr": {
+          "data_inicio_iso": "2026-09-01",
+          "data_fim_calculada_iso": "2027-03-01",
+          "vigencia_meses": 6,
+          "dias_corridos_totais": 181,
+          "aviso_previo_dias": 30,
+          "vigencia_formatada": "De 2026-09-01 a 2027-03-01 (6 meses / 181 dias)",
+          "data_fallback_aplicado": false
+        },
+        "normalizar_prazos_fim_fevereiro": {
+          "data_inicio_iso": "2026-01-31",
+          "data_fim_calculada_iso": "2026-02-28",
+          "vigencia_meses": 1,
+          "dias_corridos_totais": 28,
+          "aviso_previo_dias": 15,
+          "vigencia_formatada": "De 2026-01-31 a 2026-02-28 (1 meses / 28 dias)",
+          "data_fallback_aplicado": false
+        },
+        "tabela_financeira_consistente": {
+          "moeda": "BRL",
+          "valor_total_brl": 120000.0,
+          "parcelas_quantidade": 12,
+          "valor_parcela_brl": 10000.0,
+          "periodicidade": "mensal",
+          "soma_parcelas_calculada": 120000.0,
+          "soma_consistente": true,
+          "discrepancia_centavos": 0,
+          "cronograma_resumo": "12 parcelas de R$ 10.000,00 (mensal)"
+        },
+        "tabela_financeira_inconsistente": {
+          "moeda": "BRL",
+          "valor_total_brl": 120000.0,
+          "parcelas_quantidade": 12,
+          "valor_parcela_brl": 9500.0,
+          "periodicidade": "mensal",
+          "soma_parcelas_calculada": 114000.0,
+          "soma_consistente": false,
+          "discrepancia_centavos": 600000,
+          "cronograma_resumo": "12 parcelas de R$ 9.500,00 (mensal)"
+        },
+        "fornecedor_ativo": {
+          "encontrado": true,
+          "cnpj": "98.765.432/0001-10",
+          "razao_social": "Alfa Consultoria em IA S.A.",
+          "nome_fantasia": "Alfa IA",
+          "situacao_cadastral": "ATIVA",
+          "score_compliance": 88.5,
+          "limite_alcada_brl": 150000.0,
+          "categoria_risco": "MEDIO",
+          "data_homologacao": "2024-05-10",
+          "restricoes_juridicas": "Histórico de renegociação de multa rescisória em aditivo prévio (2025). Homologada com ressalva contratual.",
+          "mensagem": null
+        },
+        "fornecedor_suspenso": {
+          "encontrado": true,
+          "cnpj": "99.888.777/0001-66",
+          "razao_social": "FraudeTech Serviços Suspensos ME",
+          "nome_fantasia": "FraudeTech",
+          "situacao_cadastral": "SUSPENSA",
+          "score_compliance": 25.0,
+          "limite_alcada_brl": 0.0,
+          "categoria_risco": "ALTO",
+          "data_homologacao": "2021-04-12",
+          "restricoes_juridicas": "Consta no Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS). Contratação vedada.",
+          "mensagem": null
+        },
+        "fornecedor_inexistente": {
+          "encontrado": false,
+          "cnpj": "00.000.000/0001-00",
+          "razao_social": null,
+          "nome_fantasia": null,
+          "situacao_cadastral": null,
+          "score_compliance": null,
+          "limite_alcada_brl": null,
+          "categoria_risco": null,
+          "data_homologacao": null,
+          "restricoes_juridicas": null,
+          "mensagem": "Fornecedor não localizado na base corporativa homologada."
+        }
+      },
+      "casos_invalidos_rejeitados": [
+        {
+          "tool": "normalizar_prazos_e_datas",
+          "caso": "meses_vigencia=0",
+          "erro_capturado": "1 validation error for call[normalizar_prazos_e_datas]\ndados.meses_vigencia\n  Input should be greater than or equal to 1 [type=greater_than_equal, input_value=0, input_type=int]\n    For further information visit https://errors.pydantic.dev/"
+        },
+        {
+          "tool": "extrair_e_validar_tabela_financeira",
+          "caso": "valor_total=-50",
+          "erro_capturado": "1 validation error for call[extrair_e_validar_tabela_financeira]\ndados.valor_total\n  Input should be greater than 0 [type=greater_than, input_value=-50.0, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/"
+        },
+        {
+          "tool": "consultar_cadastro_fornecedor",
+          "caso": "cnpj_cpf='12.345.678/00' (10 digitos - field_validator)",
+          "erro_capturado": "1 validation error for call[consultar_cadastro_fornecedor]\ndados.cnpj_cpf\n  Value error, Documento invalido '12.345.678/00': deve conter 11 digitos (CPF) ou 14 digitos (CNPJ). [type=value_error, input_value='12.345.678/00', input_type=str]\n"
+        }
+      ],
+      "server_info": {
+        "name": "agente1-extracao-contratos",
+        "version": "4.2.4"
+      }
+    },
+    "agent2": {
+      "servidor": "agente2-compliance-risco",
+      "transporte": "stdio",
+      "tools_descobertas": [
+        {
+          "name": "auditar_parametros_contratuais",
+          "description": "Executa auditoria deterministica de conformidade contra a politica POL-COMPLIANCE-2026-V2, avaliando vigencia (<=24m), 3 faixas de multa (<=10%, 10%-20%, >20% Art. 413 CC), alcada gerencial (R$ 100.000,00), alcada homologada do fornecedor, aviso previo (>=30d) e cadastro.",
+          "inputSchema": {
+            "properties": {
+              "dados": {
+                "description": "Parametros estruturados do contrato submetidos ao motor de compliance.",
+                "properties": {
+                  "valor_total_brl": {
+                    "description": "Valor monetario global do contrato em Reais (BRL >= 0).",
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "vigencia_meses": {
+                    "description": "Prazo de vigencia contratual em meses inteiros (1 a 600).",
+                    "maximum": 600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "aviso_previo_dias": {
+                    "description": "Prazo estipulado de aviso previo para rescisao em dias corridos (0 a 365).",
+                    "maximum": 365,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "percentual_multa": {
+                    "description": "Percentual de multa rescisoria sobre o contrato (0.0 a 100.0).",
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "situacao_fornecedor": {
+                    "default": "ATIVA",
+                    "description": "Situacao cadastral do fornecedor homologado (ex.: 'ATIVA', 'SUSPENSA', 'INAPTA').",
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "score_compliance_fornecedor": {
+                    "default": 90.0,
+                    "description": "Score historico de compliance do fornecedor na fonte estruturada (0.0 a 100.0).",
+                    "maximum": 100.0,
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "limite_alcada_fornecedor_brl": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0.0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Limite financeiro de alcada aprovado no cadastro para o fornecedor (opcional, BRL > 0)."
+                  }
+                },
+                "required": [
+                  "valor_total_brl",
+                  "vigencia_meses",
+                  "aviso_previo_dias",
+                  "percentual_multa"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "dados"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "properties": {
+              "politica_aplicada": {
+                "description": "Codigo da politica corporativa aplicada na auditoria.",
+                "type": "string"
+              },
+              "total_verificacoes": {
+                "description": "Quantidade total de regras verificadas.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "itens_conformes": {
+                "description": "Quantidade de regras em conformidade.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "itens_alerta": {
+                "description": "Quantidade de regras em estado ALERTA.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "itens_nao_conformes": {
+                "description": "Quantidade de violacoes NAO_CONFORME.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "score_calculado": {
+                "description": "Score numerico ponderado de conformidade (0 a 100).",
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "risco_geral_sugerido": {
+                "enum": [
+                  "BAIXO",
+                  "MEDIO",
+                  "ALTO",
+                  "CRITICO"
+                ],
+                "type": "string",
+                "description": "Nivel de risco consolidado (BAIXO, MEDIO, ALTO ou CRITICO)."
+              },
+              "achados": {
+                "description": "Lista discriminada dos achados normativos por regra auditada.",
+                "items": {
+                  "description": "Representa um item individual verificado durante a auditoria contratual.",
+                  "properties": {
+                    "regra": {
+                      "description": "Nome da regra de governança ou jurídica avaliada.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "CONFORME",
+                        "ALERTA",
+                        "NAO_CONFORME"
+                      ],
+                      "type": "string",
+                      "description": "Status de conformidade do item."
+                    },
+                    "nivel_risco": {
+                      "enum": [
+                        "BAIXO",
+                        "MEDIO",
+                        "ALTO",
+                        "CRITICO"
+                      ],
+                      "type": "string",
+                      "description": "Nível de risco atribuído ao item."
+                    },
+                    "descricao_analise": {
+                      "description": "Parecer analítico detalhado sobre o item.",
+                      "type": "string"
+                    },
+                    "fundamentacao": {
+                      "description": "Base normativa, legal ou diretriz de compliance corporativa.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "regra",
+                    "status",
+                    "nivel_risco",
+                    "descricao_analise",
+                    "fundamentacao"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "politica_aplicada",
+              "total_verificacoes",
+              "itens_conformes",
+              "itens_alerta",
+              "itens_nao_conformes",
+              "score_calculado",
+              "risco_geral_sugerido",
+              "achados"
+            ],
+            "type": "object",
+            "description": "Diagnostico deterministico estruturado emitido contra a politica POL-COMPLIANCE-2026-V2."
+          }
+        },
+        {
+          "name": "consultar_politica_compliance",
+          "description": "Retorna os limiares e parametros oficiais vigentes da politica corporativa de riscos (POL-COMPLIANCE-2026-V2) aplicados nas auditorias do Agente 2.",
+          "inputSchema": {
+            "properties": {},
+            "type": "object",
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "properties": {
+              "politica_codigo": {
+                "description": "Identificador da revisao normativa vigente.",
+                "type": "string"
+              },
+              "teto_multa_rescisoria_percentual": {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "teto_multa_critico_percentual": {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "aviso_previo_minimo_dias": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "teto_alcada_gerencia_brl": {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              "exige_aprovacao_diretoria_acima_brl": {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              "vigencia_maxima_sem_renovacao_meses": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "score_compliance_minimo_fornecedor": {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "politica_codigo",
+              "teto_multa_rescisoria_percentual",
+              "teto_multa_critico_percentual",
+              "aviso_previo_minimo_dias",
+              "teto_alcada_gerencia_brl",
+              "exige_aprovacao_diretoria_acima_brl",
+              "vigencia_maxima_sem_renovacao_meses",
+              "score_compliance_minimo_fornecedor"
+            ],
+            "type": "object",
+            "description": "Parametros vigentes da politica corporativa de governanca e compliance contratual."
+          }
+        }
+      ],
+      "casos_validos": {
+        "politica_compliance": {
+          "politica_codigo": "POL-COMPLIANCE-2026-V2",
+          "teto_multa_rescisoria_percentual": 10.0,
+          "teto_multa_critico_percentual": 20.0,
+          "aviso_previo_minimo_dias": 30,
+          "teto_alcada_gerencia_brl": 100000.0,
+          "exige_aprovacao_diretoria_acima_brl": 100000.0,
+          "vigencia_maxima_sem_renovacao_meses": 24,
+          "score_compliance_minimo_fornecedor": 75.0
+        },
+        "auditoria_padrao_5_regras": {
+          "politica_aplicada": "POL-COMPLIANCE-2026-V2",
+          "total_verificacoes": 5,
+          "itens_conformes": 3,
+          "itens_alerta": 2,
+          "itens_nao_conformes": 0,
+          "score_calculado": 84.0,
+          "risco_geral_sugerido": "ALTO",
+          "achados": [
+            {
+              "regra": "Vigência Máxima Sem Renovação",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Vigência de 12 meses está dentro do limite padrão de até 24 meses.",
+              "fundamentacao": "Política Corporativa de Vigência Contratual (POL-COMPLIANCE-2026-V2)."
+            },
+            {
+              "regra": "Teto de Multa Rescisória",
+              "status": "ALERTA",
+              "nivel_risco": "MEDIO",
+              "descricao_analise": "Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).",
+              "fundamentacao": "Política Interna de Riscos Contratuais (Cap. IV, Art. 12) e Jurisprudência Cível (Art. 413 CC)."
+            },
+            {
+              "regra": "Alçada de Aprovação Financeira",
+              "status": "ALERTA",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.",
+              "fundamentacao": "Manual de Alçadas e Governança Financeira - Alçada Nível 1."
+            },
+            {
+              "regra": "Prazo Mínimo de Aviso Prévio",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.",
+              "fundamentacao": "Diretriz Operacional de Continuidade de Negócios."
+            },
+            {
+              "regra": "Regularidade Cadastral do Fornecedor",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Fornecedor homologado ativo com score de compliance de 88.5/100.",
+              "fundamentacao": "Cadastro Corporativo de Fornecedores Homologados."
+            }
+          ]
+        },
+        "auditoria_padrao_6_regras": {
+          "politica_aplicada": "POL-COMPLIANCE-2026-V2",
+          "total_verificacoes": 6,
+          "itens_conformes": 4,
+          "itens_alerta": 2,
+          "itens_nao_conformes": 0,
+          "score_calculado": 86.67,
+          "risco_geral_sugerido": "ALTO",
+          "achados": [
+            {
+              "regra": "Vigência Máxima Sem Renovação",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Vigência de 12 meses está dentro do limite padrão de até 24 meses.",
+              "fundamentacao": "Política Corporativa de Vigência Contratual (POL-COMPLIANCE-2026-V2)."
+            },
+            {
+              "regra": "Teto de Multa Rescisória",
+              "status": "ALERTA",
+              "nivel_risco": "MEDIO",
+              "descricao_analise": "Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).",
+              "fundamentacao": "Política Interna de Riscos Contratuais (Cap. IV, Art. 12) e Jurisprudência Cível (Art. 413 CC)."
+            },
+            {
+              "regra": "Alçada de Aprovação Financeira",
+              "status": "ALERTA",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.",
+              "fundamentacao": "Manual de Alçadas e Governança Financeira - Alçada Nível 1."
+            },
+            {
+              "regra": "Limite de Alçada Homologado do Fornecedor",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Valor global (R$ 120.000,00) compatível com o limite homologado do fornecedor (R$ 150.000,00).",
+              "fundamentacao": "Cadastro Corporativo de Fornecedores Homologados."
+            },
+            {
+              "regra": "Prazo Mínimo de Aviso Prévio",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.",
+              "fundamentacao": "Diretriz Operacional de Continuidade de Negócios."
+            },
+            {
+              "regra": "Regularidade Cadastral do Fornecedor",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Fornecedor homologado ativo com score de compliance de 88.5/100.",
+              "fundamentacao": "Cadastro Corporativo de Fornecedores Homologados."
+            }
+          ]
+        },
+        "auditoria_conforme_100": {
+          "politica_aplicada": "POL-COMPLIANCE-2026-V2",
+          "total_verificacoes": 6,
+          "itens_conformes": 6,
+          "itens_alerta": 0,
+          "itens_nao_conformes": 0,
+          "score_calculado": 100.0,
+          "risco_geral_sugerido": "BAIXO",
+          "achados": [
+            {
+              "regra": "Vigência Máxima Sem Renovação",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Vigência de 12 meses está dentro do limite padrão de até 24 meses.",
+              "fundamentacao": "Política Corporativa de Vigência Contratual (POL-COMPLIANCE-2026-V2)."
+            },
+            {
+              "regra": "Teto de Multa Rescisória",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Multa rescisória de 10.0% em total conformidade com o teto de até 10.0%.",
+              "fundamentacao": "Política Interna de Riscos Contratuais."
+            },
+            {
+              "regra": "Alçada de Aprovação Financeira",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Valor de R$ 80.000,00 dentro da alçada operacional regular.",
+              "fundamentacao": "Manual de Alçadas e Governança Financeira."
+            },
+            {
+              "regra": "Limite de Alçada Homologado do Fornecedor",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Valor global (R$ 80.000,00) compatível com o limite homologado do fornecedor (R$ 500.000,00).",
+              "fundamentacao": "Cadastro Corporativo de Fornecedores Homologados."
+            },
+            {
+              "regra": "Prazo Mínimo de Aviso Prévio",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.",
+              "fundamentacao": "Diretriz Operacional de Continuidade de Negócios."
+            },
+            {
+              "regra": "Regularidade Cadastral do Fornecedor",
+              "status": "CONFORME",
+              "nivel_risco": "BAIXO",
+              "descricao_analise": "Fornecedor homologado ativo com score de compliance de 96.0/100.",
+              "fundamentacao": "Cadastro Corporativo de Fornecedores Homologados."
+            }
+          ]
+        },
+        "auditoria_critica": {
+          "politica_aplicada": "POL-COMPLIANCE-2026-V2",
+          "total_verificacoes": 6,
+          "itens_conformes": 0,
+          "itens_alerta": 2,
+          "itens_nao_conformes": 4,
+          "score_calculado": 20.0,
+          "risco_geral_sugerido": "CRITICO",
+          "achados": [
+            {
+              "regra": "Vigência Máxima Sem Renovação",
+              "status": "ALERTA",
+              "nivel_risco": "MEDIO",
+              "descricao_analise": "Vigência pactuada (36 meses) supera o limite padrão sem renovação formal de 24 meses, exigindo cláusula de revisão periódica.",
+              "fundamentacao": "Política Corporativa de Vigência Contratual (máx. 24 meses sem renovação)."
+            },
+            {
+              "regra": "Teto de Multa Rescisória",
+              "status": "NAO_CONFORME",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Multa rescisória fixada em 25.0%, ultrapassando o teto crítico máximo de 20.0% e configurando potencial cláusula penal excessiva/abusiva.",
+              "fundamentacao": "Código Civil (Art. 413 CC) e Política Interna de Riscos Contratuais (teto crítico 20%)."
+            },
+            {
+              "regra": "Alçada de Aprovação Financeira",
+              "status": "ALERTA",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Valor global do contrato (R$ 200.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.",
+              "fundamentacao": "Manual de Alçadas e Governança Financeira - Alçada Nível 1."
+            },
+            {
+              "regra": "Limite de Alçada Homologado do Fornecedor",
+              "status": "NAO_CONFORME",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Valor global (R$ 200.000,00) excede o limite de alçada aprovado para o fornecedor no cadastro corporativo (R$ 100.000,00).",
+              "fundamentacao": "Política de Homologação e Capacidade Econômico-Financeira de Fornecedores."
+            },
+            {
+              "regra": "Prazo Mínimo de Aviso Prévio",
+              "status": "NAO_CONFORME",
+              "nivel_risco": "ALTO",
+              "descricao_analise": "Aviso prévio pactuado (15 dias) é inferior ao prazo mínimo operacional requerido de 30 dias.",
+              "fundamentacao": "Diretriz Operacional de Continuidade de Negócios."
+            },
+            {
+              "regra": "Regularidade Cadastral do Fornecedor",
+              "status": "NAO_CONFORME",
+              "nivel_risco": "CRITICO",
+              "descricao_analise": "Fornecedor com situação cadastral 'SUSPENSA' no cadastro corporativo. Contratação vedada pelas normas de compliance.",
+              "fundamentacao": "Norma Corporativa de Homologação de Terceiros e Prevenção a Fraudes."
+            }
+          ]
+        }
+      },
+      "casos_invalidos_rejeitados": [
+        {
+          "tool": "auditar_parametros_contratuais",
+          "caso": "valor_total_brl=-10",
+          "erro_capturado": "1 validation error for call[auditar_parametros_contratuais]\ndados.valor_total_brl\n  Input should be greater than or equal to 0 [type=greater_than_equal, input_value=-10.0, input_type=float]\n    For further information visit https://errors.p"
+        },
+        {
+          "tool": "auditar_parametros_contratuais",
+          "caso": "percentual_multa=150",
+          "erro_capturado": "1 validation error for call[auditar_parametros_contratuais]\ndados.percentual_multa\n  Input should be less than or equal to 100 [type=less_than_equal, input_value=150.0, input_type=float]\n    For further information visit https://errors.pyda"
+        },
+        {
+          "tool": "auditar_parametros_contratuais",
+          "caso": "vigencia_meses=0",
+          "erro_capturado": "1 validation error for call[auditar_parametros_contratuais]\ndados.vigencia_meses\n  Input should be greater than or equal to 1 [type=greater_than_equal, input_value=0, input_type=int]\n    For further information visit https://errors.pydantic"
+        },
+        {
+          "tool": "auditar_parametros_contratuais",
+          "caso": "score_compliance_fornecedor=101",
+          "erro_capturado": "1 validation error for call[auditar_parametros_contratuais]\ndados.score_compliance_fornecedor\n  Input should be less than or equal to 100 [type=less_than_equal, input_value=101.0, input_type=float]\n    For further information visit https://"
+        }
+      ],
+      "server_info": {
+        "name": "agente2-compliance-risco",
+        "version": "4.2.4"
+      }
+    }
+  },
+  "smoke_test_streamable_http": {
+    "status": "PASS",
+    "endpoint": "http://127.0.0.1:8012/mcp",
+    "tools_descobertas": [
+      "auditar_parametros_contratuais",
+      "consultar_politica_compliance"
+    ],
+    "politica_retornada": {
+      "politica_codigo": "POL-COMPLIANCE-2026-V2",
+      "teto_multa_rescisoria_percentual": 10.0,
+      "teto_multa_critico_percentual": 20.0,
+      "aviso_previo_minimo_dias": 30,
+      "teto_alcada_gerencia_brl": 100000.0,
+      "exige_aprovacao_diretoria_acima_brl": 100000.0,
+      "vigencia_maxima_sem_renovacao_meses": 24,
+      "score_compliance_minimo_fornecedor": 75.0
+    },
+    "auditoria_sample": {
+      "score_calculado": 84.0,
+      "risco_geral_sugerido": "ALTO",
+      "total_verificacoes": 5
+    }
+  },
+  "resumo": {
+    "total_servidores": 2,
+    "total_tools_mcp": 5,
+    "total_casos_validos_stdio": 12,
+    "total_rejeicoes_pydantic_mcp": 7,
+    "streamable_http_status": "PASS"
+  }
+}

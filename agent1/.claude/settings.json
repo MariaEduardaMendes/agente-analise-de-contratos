@@ -11,16 +11,15 @@
       "Bash(python agente_extracao.py*)",
       "Bash(python demo_memoria_rag.py*)",
       "Bash(python pipeline_raciocinio.py*)",
-      "Bash(python subagente_cadastral.py*)"
+      "Bash(python subagente_cadastral.py*)",
+      "Bash(python test_mcp_server.py*)",
+      "Bash(python mcp_server.py*)"
     ],
     "deny": [
       "Read(.env*)",
       "Edit(.env*)",
-      "Write(.env*)",
       "Edit(../agent2/**)",
-      "Write(../agent2/**)",
       "Edit(**/agent2/**)",
-      "Write(**/agent2/**)",
       "Bash(*agent2*)",
       "Bash(rm -rf *)",
       "Bash(del /f /q *)",
@@ -29,11 +28,10 @@
     ],
     "ask": [
       "Edit(models.py)",
-      "Write(models.py)",
       "Edit(memoria_rag.py)",
-      "Write(memoria_rag.py)",
       "Edit(main.py)",
-      "Write(main.py)",
+      "Edit(mcp_server.py)",
+      "Edit(seguranca.py)",
       "Bash(pip install*)",
       "Bash(git push*)"
     ]

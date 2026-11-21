@@ -1,0 +1,1027 @@
+{
+  "id": "wfOrqTp5Contratos01",
+  "name": "TP5 - Orquestrador Multi-Agentes Producao",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tp5-analise-contrato",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -260,
+        200
+      ],
+      "id": "node-tp5-webhook-trigger",
+      "name": "Webhook Producao (POST /tp5-analise-contrato)",
+      "webhookId": "tp5-analise-contrato-wh"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        420
+      ],
+      "id": "node-tp5-manual-trigger",
+      "name": "Disparo Manual (Input Contrato)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Carrega configuração operacional a partir de variáveis de ambiente ($env)\n// mantendo fallback seguro para defaults locais e separando config de código.\nlet envVars = {};\nlet envAcessivel = true;\ntry {\n  envVars = $env || {};\n} catch (e) {\n  envVars = {};\n  envAcessivel = false;\n}\n\nconst raw = $json || {};\nconst payload = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\n\nconst contratoPadrao = `CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL\\n\\nCONTRATANTE: TechSolutions Ltda., inscrita no CNPJ sob o nº 12.345.678/0001-90, com sede na Av. Paulista, 1000, São Paulo/SP.\\n\\nCONTRATADA: Alfa Consultoria em IA S.A., inscrita no CNPJ sob o nº 98.765.432/0001-10, com sede no Rio de Janeiro/RJ.\\n\\nCLÁUSULA PRIMEIRA - DO OBJETO\\nO presente instrumento tem por objeto a prestação de serviços técnicos especializados de desenvolvimento, integração e suporte de agentes inteligentes autônomos para análise contratual.\\n\\nCLÁUSULA SEGUNDA - DO VALOR E FORMA DE PAGAMENTO\\nPela prestação dos serviços, a CONTRATANTE pagará à CONTRATADA o valor global de R$ 120.000,00 (cento e vinte mil reais), dividido em 12 (doze) parcelas mensais e sucessivas de R$ 10.000,00 (dez mil reais).\\n\\nCLÁUSULA TERCEIRA - DA VIGÊNCIA\\nO prazo de vigência deste contrato é de 12 (doze) meses, iniciando-se em 15 de janeiro de 2026 e encerrando-se em 15 de janeiro de 2027. O contrato poderá ser rescindido antecipadamente mediante aviso prévio por escrito de 30 (trinta) dias.\\n\\nCLÁUSULA QUARTA - DA RESCISÃO E MULTA\\nEm caso de rescisão imotivada por iniciativa de qualquer das partes antes do término do prazo estipulado, a parte que der causa incorrerá em multa compensatória de 20% (vinte por cento) sobre o saldo remanescente do contrato.`;\n\nconst veioPorWebhook = raw.body !== undefined;\nconst textoContrato = payload.texto_contrato !== undefined\n  ? String(payload.texto_contrato || '')\n  : (veioPorWebhook ? '' : contratoPadrao);\n\nif (!textoContrato || textoContrato.trim().length < 10) {\n  throw new Error('[ENTRADA_INVALIDA] Campo texto_contrato ausente ou inferior a 10 caracteres.');\n}\n\nlet agent1BaseUrl = String(envVars.AGENT1_BASE_URL || 'http://127.0.0.1:8001').replace(/\\/$/, '');\nlet agent2BaseUrl = String(envVars.AGENT2_BASE_URL || 'http://127.0.0.1:8002').replace(/\\/$/, '');\n\n// Overrides restritos exclusivamente a loopback local para testes controlados de falha\nif (typeof payload.agent1_url_override === 'string' && /^http:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+$/.test(payload.agent1_url_override)) {\n  agent1BaseUrl = payload.agent1_url_override;\n}\nif (typeof payload.agent2_url_override === 'string' && /^http:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+$/.test(payload.agent2_url_override)) {\n  agent2BaseUrl = payload.agent2_url_override;\n}\n\nreturn [{\n  json: {\n    contrato_id: String(payload.contrato_id || `CTR-TP5-${Date.now()}`),\n    cenario_teste: payload.cenario_teste || null,\n    solicitante: String(payload.solicitante || 'Auditoria e Governanca Corporativa'),\n    texto_contrato: textoContrato,\n    iniciado_em: new Date().toISOString(),\n    config: {\n      app_env: String(envVars.APP_ENV || 'production'),\n      env_acessivel: envAcessivel,\n      agent1_base_url: agent1BaseUrl,\n      agent2_base_url: agent2BaseUrl,\n      polling_interval_seconds: Math.max(1, Number(envVars.POLLING_INTERVAL_SECONDS || 1)),\n      polling_max_attempts: Math.max(1, Number(envVars.POLLING_MAX_ATTEMPTS || 15)),\n      http_timeout_ms: Math.max(2000, Number(envVars.HTTP_TIMEOUT_MS || 20000))\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        300
+      ],
+      "id": "node-tp5-config-entrada",
+      "name": "Carregar Configuracao e Validar Entrada"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.agent1_base_url }}/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"texto_contrato\": {{ JSON.stringify($json.texto_contrato) }}\n}",
+        "options": {
+          "timeout": "={{ $json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        300,
+        300
+      ],
+      "id": "node-tp5-a1-post-run",
+      "name": "Agente 1: Submeter POST /run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Carregar Configuracao e Validar Entrada').first().json.config;\nreturn [{\n  json: {\n    task_id: $json.task_id,\n    base_url: cfg.agent1_base_url,\n    intervalo_segundos: cfg.polling_interval_seconds,\n    max_tentativas: cfg.polling_max_attempts,\n    http_timeout_ms: cfg.http_timeout_ms,\n    tentativa_atual: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "id": "node-tp5-a1-prep-poll",
+      "name": "Agente 1: Preparar Polling"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.intervalo_segundos }}",
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        300
+      ],
+      "id": "node-tp5-a1-wait",
+      "name": "Wait (Polling Agente 1)"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Agente 1: Preparar Polling').first().json.base_url }}/status/{{ $('Agente 1: Preparar Polling').first().json.task_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Agente 1: Preparar Polling').first().json.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        960,
+        300
+      ],
+      "id": "node-tp5-a1-get-status",
+      "name": "Agente 1: Consultar GET /status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Agente 1: Preparar Polling').first().json;\nconst tentativaAtual = (typeof $runIndex === 'number' ? $runIndex + 1 : 1);\nconst resp = $json || {};\nreturn [{\n  json: {\n    ...resp,\n    intervalo_segundos: prep.intervalo_segundos,\n    max_tentativas: prep.max_tentativas,\n    tentativa_atual: tentativaAtual\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        300
+      ],
+      "id": "node-tp5-a1-consolidar-poll",
+      "name": "Agente 1: Consolidar Polling"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tp5-a1-done",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        300
+      ],
+      "id": "node-tp5-a1-if-done",
+      "name": "Agente 1 Concluído?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tp5-a1-error",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "cond-tp5-a1-timeout",
+              "leftValue": "={{ $json.tentativa_atual }}",
+              "rightValue": "={{ $json.max_tentativas }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        520
+      ],
+      "id": "node-tp5-a1-if-error",
+      "name": "Agente 1 Falhou ou Timeout?"
+    },
+    {
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ '[FALHA_ORQUESTRADOR_AGENTE] Tarefa ' + ($json.task_id || 'desconhecida') + ' falhou ou excedeu limite de polling (' + ($json.tentativa_atual || 0) + '/' + ($json.max_tentativas || 0) + '): ' + ($json.error || 'timeout') }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        620
+      ],
+      "id": "node-tp5-stop-and-error",
+      "name": "Propagar Falha para Error Workflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tp5-roteador-val",
+              "leftValue": "={{ $json.data.financeiro.valor_total_brl }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "cond-tp5-roteador-pen",
+              "leftValue": "={{ Boolean($json.data.penalidades) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        200
+      ],
+      "id": "node-tp5-roteador",
+      "name": "Roteador: Dados Válidos para Auditoria?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const entrada = $('Carregar Configuracao e Validar Entrada').first().json;\nreturn [{\n  json: {\n    status_pipeline: 'BLOQUEADO_EXTRACAO_INVALIDA',\n    contrato_id: entrada.contrato_id,\n    motivo: $json.error || 'Contrato nao possui valor financeiro calculavel ou clausulas penais extraidas.',\n    dados_parciais: $json,\n    finalizado_em: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        460
+      ],
+      "id": "node-tp5-excecao-extracao",
+      "name": "Tratamento de Exceção Contratual"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    agente1_resultado: $json\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2360,
+        340
+      ],
+      "id": "node-tp5-wrap-a1",
+      "name": "Empacotar Saída Agente 1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Carregar Configuracao e Validar Entrada').first().json.config.agent2_base_url }}/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"dados_contrato\": {{ JSON.stringify($json.data) }}\n}",
+        "options": {
+          "timeout": "={{ $('Carregar Configuracao e Validar Entrada').first().json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        1900,
+        120
+      ],
+      "id": "node-tp5-a2-post-run",
+      "name": "Agente 2: Submeter POST /run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente2-apikey-tp5",
+          "name": "Agente 2 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Carregar Configuracao e Validar Entrada').first().json.config;\nreturn [{\n  json: {\n    task_id: $json.task_id,\n    base_url: cfg.agent2_base_url,\n    intervalo_segundos: cfg.polling_interval_seconds,\n    max_tentativas: cfg.polling_max_attempts,\n    http_timeout_ms: cfg.http_timeout_ms,\n    tentativa_atual: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        120
+      ],
+      "id": "node-tp5-a2-prep-poll",
+      "name": "Agente 2: Preparar Polling"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.intervalo_segundos }}",
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2340,
+        120
+      ],
+      "id": "node-tp5-a2-wait",
+      "name": "Wait (Polling Agente 2)"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Agente 2: Preparar Polling').first().json.base_url }}/status/{{ $('Agente 2: Preparar Polling').first().json.task_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Agente 2: Preparar Polling').first().json.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        2560,
+        120
+      ],
+      "id": "node-tp5-a2-get-status",
+      "name": "Agente 2: Consultar GET /status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente2-apikey-tp5",
+          "name": "Agente 2 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Agente 2: Preparar Polling').first().json;\nconst tentativaAtual = (typeof $runIndex === 'number' ? $runIndex + 1 : 1);\nconst resp = $json || {};\nreturn [{\n  json: {\n    ...resp,\n    intervalo_segundos: prep.intervalo_segundos,\n    max_tentativas: prep.max_tentativas,\n    tentativa_atual: tentativaAtual\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2780,
+        120
+      ],
+      "id": "node-tp5-a2-consolidar-poll",
+      "name": "Agente 2: Consolidar Polling"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tp5-a2-done",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3000,
+        120
+      ],
+      "id": "node-tp5-a2-if-done",
+      "name": "Agente 2 Concluído?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tp5-a2-error",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "cond-tp5-a2-timeout",
+              "leftValue": "={{ $json.tentativa_atual }}",
+              "rightValue": "={{ $json.max_tentativas }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3000,
+        340
+      ],
+      "id": "node-tp5-a2-if-error",
+      "name": "Agente 2 Falhou ou Timeout?"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    agente2_resultado: $json\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3240,
+        120
+      ],
+      "id": "node-tp5-wrap-a2",
+      "name": "Empacotar Saída Agente 2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3480,
+        220
+      ],
+      "id": "node-tp5-merge",
+      "name": "Merge Agente 1 e Agente 2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const entrada = $('Carregar Configuracao e Validar Entrada').first().json;\nconst itemMesclado = $json;\nconst resultadoAgente1 = itemMesclado.agente1_resultado;\nconst resultadoAgente2 = itemMesclado.agente2_resultado;\n\nconst extracao = resultadoAgente1.data || {};\nconst auditoria = resultadoAgente2.data || {};\n\nlet decisaoGovernanca = 'APROVADO_DIRETORIA';\nif (\n  auditoria.nivel_risco_geral === 'ALTO' ||\n  auditoria.nivel_risco_geral === 'CRITICO' ||\n  (auditoria.itens_nao_conformes && auditoria.itens_nao_conformes > 0)\n) {\n  decisaoGovernanca = 'BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA';\n} else if (auditoria.nivel_risco_geral === 'BAIXO') {\n  decisaoGovernanca = 'APROVADO_SUMARIAMENTE';\n}\n\nreturn [{\n  json: {\n    metadata_pipeline: {\n      contrato_id: entrada.contrato_id,\n      cenario_teste: entrada.cenario_teste,\n      app_env: entrada.config.app_env,\n      env_acessivel: entrada.config.env_acessivel,\n      orquestrador: 'n8n Multi-Agent Production Workflow (TP5)',\n      execution_id: $execution.id,\n      timestamp_conclusao: new Date().toISOString(),\n      agente_extracao: {\n        task_id: resultadoAgente1.task_id,\n        status: resultadoAgente1.status,\n        tentativas_polling: resultadoAgente1.tentativa_atual || null,\n        tempo_execucao_s: resultadoAgente1.completed_at ? Number((resultadoAgente1.completed_at - resultadoAgente1.created_at).toFixed(2)) : null\n      },\n      agente_auditoria: {\n        task_id: resultadoAgente2.task_id,\n        status: resultadoAgente2.status,\n        tentativas_polling: resultadoAgente2.tentativa_atual || null,\n        tempo_execucao_s: resultadoAgente2.completed_at ? Number((resultadoAgente2.completed_at - resultadoAgente2.created_at).toFixed(2)) : null\n      }\n    },\n    contrato: {\n      titulo: extracao.titulo,\n      partes: {\n        contratante: extracao.contratante,\n        contratada: extracao.contratada\n      },\n      objeto: extracao.objeto,\n      financeiro: extracao.financeiro,\n      vigencia: extracao.vigencia,\n      penalidades: extracao.penalidades,\n      fornecedor_homologado: extracao.fornecedor_homologado\n    },\n    auditoria_conformidade: {\n      score_conformidade: auditoria.score_conformidade,\n      nivel_risco_geral: auditoria.nivel_risco_geral,\n      itens_auditados: auditoria.itens_auditados,\n      total_regras_auditadas: auditoria.total_regras_auditadas,\n      itens_conformes: auditoria.itens_conformes,\n      itens_alerta: auditoria.itens_alerta,\n      itens_nao_conformes: auditoria.itens_nao_conformes,\n      recomendacoes_mitigacao: auditoria.recomendacoes_mitigacao,\n      parecer_executivo_markdown: auditoria.parecer_executivo_markdown\n    },\n    decisao_governanca: decisaoGovernanca\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3720,
+        220
+      ],
+      "id": "node-tp5-consolidar",
+      "name": "Consolidar Dossiê Contratual Final"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analise o dossiê contratual consolidado a seguir, consulte a ferramenta 'consultar_politicas_governanca' e emita o parecer estratégico executivo definitivo para deliberação da Diretoria:\n\n{{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "Você é o Agente Executivo de Governança e Compliance do n8n. Sua função é receber o dossiê consolidado resultante da extração documental (Agente 1) e da auditoria de risco (Agente 2), consultar a ferramenta 'consultar_politicas_governanca' para verificar as balizas vigentes e emitir a deliberação estratégica conclusiva contendo: 1. Sumário do negócio; 2. Avaliação de risco e multas; 3. Decisão final (Aprovação Direta, Alçada da Diretoria ou Bloqueio Jurídico); 4. Próximos passos operacionais."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "onError": "continueErrorOutput",
+      "position": [
+        3960,
+        220
+      ],
+      "id": "node-tp5-ai-agent",
+      "name": "AI Agent de Governança Estratégica"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-lightning:free' }}",
+          "mode": "id"
+        },
+        "options": {
+          "baseURL": "={{ $env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1' }}",
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3880,
+        460
+      ],
+      "id": "node-tp5-llm-openrouter",
+      "name": "LLM Chat Model (OpenRouter)",
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-openrouter-tp4",
+          "name": "OpenRouter API (TP4)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "consultar_politicas_governanca",
+        "description": "Consulta os parâmetros corporativos de alçada financeira, limite tolerável de multa rescisória e diretrizes de governança vigentes na organização.",
+        "language": "javaScript",
+        "jsCode": "return JSON.stringify({\n  politica_codigo: 'POL-COMPLIANCE-2026-V2',\n  limite_alcada_gerencial_brl: 100000.0,\n  limite_teto_multa_recomendado_percentual: 10.0,\n  limite_teto_multa_critico_percentual: 20.0,\n  aviso_previo_minimo_dias: 30,\n  aviso_previo_recomendado_servicos_criticos_dias: 45,\n  exige_ratificacao_diretoria_se_risco_medio_alto: true,\n  score_minimo_homologacao_fornecedor: 75.0\n});"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        4120,
+        460
+      ],
+      "id": "node-tp5-tool-politicas",
+      "name": "Tool: Políticas de Governança"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fallback gracioso determinístico acionado quando o LLM do AI Agent falha ou sofre rate limit (429)\nconst dossie = $('Consolidar Dossiê Contratual Final').first().json;\nconst erroBruto = String(($json && ($json.error || $json.message)) || 'Indisponibilidade temporária do provedor LLM');\nconst erroLimpo = erroBruto.replace(/sk-[A-Za-z0-9._-]{8,}/g, '[REDACTADO]').slice(0, 240);\nconst aud = dossie.auditoria_conformidade || {};\nconst contrato = dossie.contrato || {};\nconst valorBrl = contrato.financeiro ? contrato.financeiro.valor_total_brl : null;\n\nconst parecerDeterministico = [\n  `Deliberacao Executiva (Fallback Deterministico - POL-COMPLIANCE-2026-V2):`,\n  `- Instrumento: ${contrato.titulo || 'Contrato'} | Valor Global: R$ ${valorBrl}`,\n  `- Score de Conformidade: ${aud.score_conformidade}/100 | Nivel de Risco: ${aud.nivel_risco_geral}`,\n  `- Regras: ${aud.total_regras_auditadas} (${aud.itens_conformes} conformes, ${aud.itens_alerta} alertas, ${aud.itens_nao_conformes} nao conformes)`,\n  `- Decisao de Governanca: ${dossie.decisao_governanca}`,\n  `- Motivo do Fallback LLM: ${erroLimpo}`\n].join('\\n');\n\nreturn [{\n  json: {\n    modo_governanca: 'fallback_deterministico_por_indisponibilidade_llm',\n    motivo_fallback_llm: erroLimpo,\n    output: parecerDeterministico\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4240,
+        360
+      ],
+      "id": "node-tp5-fallback-ai",
+      "name": "Fallback Determinístico de Governança"
+    },
+    {
+      "parameters": {
+        "jsCode": "const dossie = $('Consolidar Dossiê Contratual Final').first().json;\nconst sintese = $json || {};\nconst modo = sintese.modo_governanca || 'llm_ai_agent_n8n';\n\nreturn [{\n  json: {\n    status_pipeline: 'FINALIZADO_COM_SUCESSO',\n    orquestrador: 'n8n Multi-Agent Production Workflow (TP5)',\n    n8n_execution_id: $execution.id,\n    modo_governanca: modo,\n    motivo_fallback_llm: sintese.motivo_fallback_llm || null,\n    dossie_tecnico: dossie,\n    deliberacao_executiva_ia: sintese.output || sintese.text || sintese,\n    homologado_em: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4500,
+        220
+      ],
+      "id": "node-tp5-entrega-final",
+      "name": "Dossiê Executivo Homologado"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        4760,
+        280
+      ],
+      "id": "node-tp5-respond-webhook",
+      "name": "Responder Webhook Producao"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Producao (POST /tp5-analise-contrato)": {
+      "main": [
+        [
+          {
+            "node": "Carregar Configuracao e Validar Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disparo Manual (Input Contrato)": {
+      "main": [
+        [
+          {
+            "node": "Carregar Configuracao e Validar Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carregar Configuracao e Validar Entrada": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Submeter POST /run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Submeter POST /run": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Preparar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Preparar Polling": {
+      "main": [
+        [
+          {
+            "node": "Wait (Polling Agente 1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Polling Agente 1)": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Consultar GET /status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consultar GET /status": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Consolidar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consolidar Polling": {
+      "main": [
+        [
+          {
+            "node": "Agente 1 Concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1 Concluído?": {
+      "main": [
+        [
+          {
+            "node": "Roteador: Dados Válidos para Auditoria?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente 1 Falhou ou Timeout?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1 Falhou ou Timeout?": {
+      "main": [
+        [
+          {
+            "node": "Propagar Falha para Error Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait (Polling Agente 1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roteador: Dados Válidos para Auditoria?": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Submeter POST /run",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Empacotar Saída Agente 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tratamento de Exceção Contratual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tratamento de Exceção Contratual": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook Producao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empacotar Saída Agente 1": {
+      "main": [
+        [
+          {
+            "node": "Merge Agente 1 e Agente 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Submeter POST /run": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Preparar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Preparar Polling": {
+      "main": [
+        [
+          {
+            "node": "Wait (Polling Agente 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Polling Agente 2)": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Consultar GET /status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Consultar GET /status": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Consolidar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Consolidar Polling": {
+      "main": [
+        [
+          {
+            "node": "Agente 2 Concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2 Concluído?": {
+      "main": [
+        [
+          {
+            "node": "Empacotar Saída Agente 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente 2 Falhou ou Timeout?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2 Falhou ou Timeout?": {
+      "main": [
+        [
+          {
+            "node": "Propagar Falha para Error Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait (Polling Agente 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empacotar Saída Agente 2": {
+      "main": [
+        [
+          {
+            "node": "Merge Agente 1 e Agente 2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Agente 1 e Agente 2": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Dossiê Contratual Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Dossiê Contratual Final": {
+      "main": [
+        [
+          {
+            "node": "AI Agent de Governança Estratégica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Chat Model (OpenRouter)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent de Governança Estratégica",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Políticas de Governança": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent de Governança Estratégica",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent de Governança Estratégica": {
+      "main": [
+        [
+          {
+            "node": "Dossiê Executivo Homologado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback Determinístico de Governança",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Determinístico de Governança": {
+      "main": [
+        [
+          {
+            "node": "Dossiê Executivo Homologado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dossiê Executivo Homologado": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook Producao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfErrTp5Contratos01",
+    "saveExecutionProgress": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "tp5-orq-prod-0001-0000-000000000001",
+  "meta": {
+    "instanceId": "pb-agentes-ia-tp5-producao"
+  },
+  "tags": [
+    {
+      "name": "TP5"
+    },
+    {
+      "name": "Producao"
+    },
+    {
+      "name": "Observabilidade"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from enum import Enum
 
-from fastapi import FastAPI, BackgroundTasks, HTTPException, status
+from fastapi import FastAPI, BackgroundTasks, HTTPException, Depends, status
 from pydantic import BaseModel, Field
 
 # Garante que os módulos locais da pasta agent sejam importados corretamente
@@ -26,6 +26,7 @@ if str(diretorio_atual) not in sys.path:
 
 from agente_extracao import extrair_contrato_completo
 from models import DadosContratoExtraido
+from seguranca import MAX_CHARS_CONTRATO, api_key_ativa, sanitizar_mensagem_erro, verificar_api_key
 
 app = FastAPI(
     title="Agente 1 - Serviço REST de Extração de Contratos",
@@ -45,7 +46,8 @@ class RunRequest(BaseModel):
     texto_contrato: str = Field(
         ...,
         description="Texto bruto da minuta contratual a ser analisada e extraída.",
-        min_length=10
+        min_length=10,
+        max_length=MAX_CHARS_CONTRATO,
     )
 
 class RunResponse(BaseModel):
@@ -78,20 +80,42 @@ def processar_contrato_background(task_id: str, texto_contrato: str):
         tarefas_db[task_id]["data"] = contrato_extraido.model_dump()
         print(f"[AGENTE 1 API] Tarefa {task_id} finalizada com SUCESSO.")
     except Exception as exc:
+        erro_sanitizado = sanitizar_mensagem_erro(exc)
         tarefas_db[task_id]["status"] = TaskStatus.ERROR
         tarefas_db[task_id]["completed_at"] = time.time()
-        tarefas_db[task_id]["error"] = str(exc)
-        print(f"[AGENTE 1 API] Erro ao processar tarefa {task_id}: {exc}")
+        tarefas_db[task_id]["error"] = erro_sanitizado
+        print(f"[AGENTE 1 API] Erro ao processar tarefa {task_id}: {erro_sanitizado}")
 
 @app.get("/health", tags=["Monitoramento"])
 def health_check():
     """Verifica a integridade e disponibilidade do serviço."""
-    return {"status": "healthy", "service": "agente-1-extracao", "timestamp": time.time()}
+    return {
+        "status": "healthy",
+        "service": "agente-1-extracao",
+        "timestamp": time.time(),
+        "security": {
+            "api_key_auth_enabled": api_key_ativa(),
+            "prompt_injection_guard": True,
+            "max_payload_chars": MAX_CHARS_CONTRATO,
+        },
+        "mcp_server": {
+            "name": "agente1-extracao-contratos",
+            "module": "mcp_server.py",
+            "transports": ["stdio", "streamable-http"],
+            "default_http_port": 8011,
+            "tools": [
+                "normalizar_prazos_e_datas",
+                "extrair_e_validar_tabela_financeira",
+                "consultar_cadastro_fornecedor",
+            ],
+        },
+    }
 
 @app.post(
     "/run",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=RunResponse,
+    dependencies=[Depends(verificar_api_key)],
     tags=["Execução"],
     summary="Dispara a extração do contrato de forma assíncrona"
 )
@@ -121,6 +145,7 @@ def run_extracao(requisicao: RunRequest, background_tasks: BackgroundTasks):
 @app.get(
     "/status/{task_id}",
     response_model=StatusResponse,
+    dependencies=[Depends(verificar_api_key)],
     tags=["Monitoramento"],
     summary="Consulta o status e o resultado de uma tarefa"
 )
