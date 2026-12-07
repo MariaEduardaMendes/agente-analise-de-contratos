@@ -89,7 +89,7 @@ def criar_modelo_llm() -> OpenAIChatCompletionsModel:
     base_url = os.getenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
     model_name = os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free")
     
-    client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=25.0, max_retries=1)
+    client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=15.0, max_retries=0)
     return OpenAIChatCompletionsModel(model=model_name, openai_client=client)
 
 def criar_agente_extrator() -> Agent:
@@ -222,7 +222,7 @@ def _extrair_contingencia_deterministica(texto_contrato: str) -> DadosContratoEx
 _LOCK_RUNNER = threading.Lock()
 
 
-async def _executar_runner_com_timeout(agente: Agent, prompt: str, timeout_s: float = 55.0):
+async def _executar_runner_com_timeout(agente: Agent, prompt: str, timeout_s: float = 22.0):
     """Executa Runner.run sob timeout rígido em loop assíncrono isolado por chamada."""
     return await asyncio.wait_for(Runner.run(agente, prompt, max_turns=5), timeout=timeout_s)
 
@@ -244,7 +244,7 @@ def extrair_contrato_completo(texto_contrato: str) -> DadosContratoExtraido:
             f"dentro da tag XML abaixo:\n\n{envelopar_dado_nao_confiavel(texto_sanitizado)}"
         )
         with _LOCK_RUNNER:
-            resultado_run = asyncio.run(_executar_runner_com_timeout(agente, prompt_extracao, timeout_s=55.0))
+            resultado_run = asyncio.run(_executar_runner_com_timeout(agente, prompt_extracao, timeout_s=22.0))
         contrato: DadosContratoExtraido = resultado_run.final_output
     except Exception as exc:
         print(f"[AGENTE 1 ALERTA] Exceção na chamada LLM ({type(exc).__name__}: {exc}). Aplicando parser analítico determinístico com tools...", flush=True)

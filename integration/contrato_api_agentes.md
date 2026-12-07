@@ -75,6 +75,8 @@ O arquivo [`workflow_tp3_agente_extracao.json`](workflow_tp3_agente_extracao.jso
 | :--- | :---: | :--- | :---: |
 | `/run` | `POST` | Recebe a minuta em texto e inicia extração assíncrona | `202 Accepted` |
 | `/status/{task_id}` | `GET` | Consulta o status e retorna entidades extraídas | `200 OK` / `404 Not Found` |
+| `/fornecedores` | `GET` | Consulta somente leitura da tabela SQLite `cadastro_fornecedores` (adicionado no TP5) | `200 OK` |
+| `/documentos` | `GET` | Consulta somente leitura de minutas de exemplo e `rag_documentos` (adicionado no TP5) | `200 OK` |
 | `/health` | `GET` | Healthcheck do serviço | `200 OK` |
 
 #### Contrato de Entrada — `POST /run`:
@@ -151,6 +153,7 @@ O arquivo [`workflow_tp3_agente_extracao.json`](workflow_tp3_agente_extracao.jso
 | :--- | :---: | :--- | :---: |
 | `/run` | `POST` | Recebe dados estruturados e inicia auditoria assíncrona | `202 Accepted` |
 | `/status/{task_id}` | `GET` | Consulta o status e retorna parecer tipado | `200 OK` / `404 Not Found` |
+| `/politica` | `GET` | Consulta somente leitura da política `POL-COMPLIANCE-2026-V2` (adicionado no TP5) | `200 OK` |
 | `/health` | `GET` | Healthcheck do serviço | `200 OK` |
 
 #### Contrato de Entrada — `POST /run`:
@@ -243,3 +246,12 @@ No **TP4**, o fluxo demonstrativo construído neste TP3 será expandido para a *
 - **Zero Acoplamento:** Se a política de compliance do Agente 2 mudar ou se o Agente 1 for reescrito em outra tecnologia, nenhum dos agentes quebra.
 - **Tolerância a Falhas:** Se um agente demorar minutos para processar, o padrão `202 Accepted` e o polling evitam timeout na conexão HTTP.
 - **Rastreabilidade Total:** O histórico de execuções do n8n registra cada payload intermediário, funcionando como auditoria visual do pipeline.
+
+---
+
+## 5. Adendo TP5 — Chatbot Web Visual e Endpoints de Consulta (`wfChatTp5Contratos01`)
+
+Na consolidação do TP5, [`workflows/workflow_tp5_chatbot_web.json`](../workflows/workflow_tp5_chatbot_web.json) foi adicionado sobre estes contratos HTTP mantendo total retrocompatibilidade:
+- **Gatilho visual:** `@n8n/n8n-nodes-langchain.chatTrigger` (`http://127.0.0.1:5678/webhook/chatbot-contratos-tp5/chat`), com suporte a anexos `.txt`, `.md` e `.pdf` (`allowFileUploads: true`, nós `Extrair Texto do PDF` e `Extrair Texto do Arquivo`).
+- **Ramo de perguntas (Q&A):** consulta em paralelo `GET /fornecedores`, `GET /documentos` (Agente 1 `:8001`) e `GET /politica` (Agente 2 `:8002`) para alimentar o `AI Agent Consultor Multi-Agente` (com fallback determinístico caso o LLM falhe).
+- **Ramo de minutas completas (texto ou anexo):** dispara o ciclo assíncrono completo `POST /run` + polling `GET /status/{task_id}` no Agente 1 e no Agente 2 (`POLLING_MAX_ATTEMPTS=60`), devolvendo o dossiê consolidado diretamente no chat.

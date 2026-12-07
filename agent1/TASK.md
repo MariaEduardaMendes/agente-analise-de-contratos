@@ -14,6 +14,7 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
 | **`TASK-A1-04`** | Diligência e consulta cadastral de fornecedor | `tools.py` + `mcp_server.py` (`consultar_cadastro_fornecedor`) + `subagente_cadastral.py` | `ConsultarFornecedorInput` / `cnpj_cpf` | `ConsultarFornecedorOutput` / `FornecedorHomologadoInfo` |
 | **`TASK-A1-05`** | Persistência de sessão multi-turno e busca semântica RAG | `memoria_rag.py` (`SQLiteSession`, `PipelineRAG`, `buscar_precedentes_contratuais_rag`) | `session_id` / `query: str` | Histórico JSON / Lista top-2 precedentes |
 | **`TASK-A1-06`** | Defesa de entrada, controle de acesso e healthcheck | `seguranca.py` + `main.py` (`GET /health`) | Texto bruto + header `X-API-Key` | `200`/`202`/`401`/`422` + erro redactado |
+| **`TASK-A1-07`** | Consulta direta de dados estruturados e não estruturados (somente leitura) | `main.py` (`GET /fornecedores`, `GET /documentos`) + `memoria_rag.py` | Header `X-API-Key` (opcional) | JSON com registros SQLite e minutas/RAG |
 
 ---
 
@@ -81,7 +82,7 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
      }
      ```
   3. Modo autônomo de sub-workflow: `GET /status/demo-subworkflow-*` cria e dispara automaticamente a tarefa em `contrato_exemplo.txt`.
-- **Falha / Contingência:** se `Runner.run` falhar ou exceder `55s`, `_extrair_contingencia_deterministica` assume usando as mesmas tools; erros inesperados gravam `status = "error"` com `sanitizar_mensagem_erro(exc)`.
+- **Falha / Contingência:** se `Runner.run` falhar ou exceder `22s`, `_extrair_contingencia_deterministica` assume usando as mesmas tools; erros inesperados gravam `status = "error"` com `sanitizar_mensagem_erro(exc)`.
 
 ---
 
@@ -136,3 +137,12 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
   - `sanitizar_minuta_contratual(texto)` -> `(texto_sanitizado, alertas)`.
   - `verificar_api_key(X-API-Key)` -> libera requisição ou retorna `HTTP 401 Unauthorized`.
   - `GET /health` -> `HTTP 200 OK` com `status: "healthy"`, `service: "agente-1-extracao"`, `security` (`api_key_auth_enabled`, `prompt_injection_guard`, `max_payload_chars: 50000`) e `mcp_server` (`name`, `tools`, `transports`, `default_http_port: 8011`).
+
+---
+
+## `TASK-A1-07` — Consulta Direta Somente Leitura para Orquestradores e Chatbot Web
+
+- **Objetivo:** Expor diretamente os dados estruturados corporativos e os documentos não estruturados armazenados no Agente 1 para fluxos conversacionais e inspeção visual sem alterar estado.
+- **Gatilhos e Saídas (`X-API-Key` condicional):**
+  - `GET /fornecedores` -> `HTTP 200 OK` com `fonte: "cadastro_fornecedores (SQLite)"`, `total` e `fornecedores` (lista completa ordenada de CNPJs, scores, alçadas e situação cadastral).
+  - `GET /documentos` -> `HTTP 200 OK` com `contratos_nao_estruturados` (conteúdo de `contrato_exemplo.txt` e `contrato_exemplo_2.txt`) e `precedentes_rag` (documentos textuais indexados em `rag_documentos`).

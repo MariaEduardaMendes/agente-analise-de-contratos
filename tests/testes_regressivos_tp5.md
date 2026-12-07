@@ -14,9 +14,9 @@
 Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor real do n8n (`v2.47.7`)** recebendo requisições via Webhook de produção (`POST http://127.0.0.1:5678/webhook/tp5-analise-contrato`), com todas as camadas ativas:
 
 1. **Microsserviços FastAPI protegidos por autenticação:** Agente 1 (`127.0.0.1:8001`, `AGENT1_API_KEY` habilitada) e Agente 2 (`127.0.0.1:8002`, `AGENT2_API_KEY` habilitada), confirmando `security.api_key_auth_enabled = true` via `GET /health`.
-2. **Separação de Variáveis (`$env`) e Secrets (Vault):** n8n inicializado com `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, variáveis carregadas via `$env` (`AGENT1_BASE_URL`, `AGENT2_BASE_URL`, `POLLING_INTERVAL_SECONDS=1`, `POLLING_MAX_ATTEMPTS=25`, `HTTP_TIMEOUT_MS=20000`, `N8N_ALERT_WEBHOOK_URL`, `N8N_ALERT_CHANNEL=#alertas-contratos-tp5`, `APP_ENV=production`) e chaves `X-API-Key` armazenadas no Vault (`cred-agente1-apikey-tp5` e `cred-agente2-apikey-tp5`, `httpHeaderAuth`).
+2. **Separação de Variáveis (`$env`) e Secrets (Vault):** n8n inicializado com `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, variáveis carregadas via `$env` (`AGENT1_BASE_URL`, `AGENT2_BASE_URL`, `POLLING_INTERVAL_SECONDS=1`, `POLLING_MAX_ATTEMPTS=60`, `HTTP_TIMEOUT_MS=20000`, `N8N_ALERT_WEBHOOK_URL`, `N8N_ALERT_CHANNEL=#alertas-contratos-tp5`, `APP_ENV=production`) e chaves `X-API-Key` armazenadas no Vault (`cred-agente1-apikey-tp5` e `cred-agente2-apikey-tp5`, `httpHeaderAuth`).
 3. **Observabilidade ativa:** Coletor HTTP local escutando `POST http://127.0.0.1:8099/alertas` para validar a entrega real gerada pelo workflow de erro [`wfErrTp5Contratos01`](../workflows/workflow_tp5_error_handler.json) (`Error Trigger`).
-4. **Resiliência sob cota LLM esgotada:** Como a chave gratuita OpenRouter atingiu `429 Rate limit exceeded` na data da bateria (`2026-11-21T22:44:26Z`), os testes comprovaram em operação real o funcionamento dos **fallbacks determinísticos** nos agentes Python e no nó `AI Agent de Governança Estratégica` (`onError: continueErrorOutput`).
+4. **Caminho feliz com LLM real + Error Trigger:** Os cenários `REG-01`, `REG-02` e `REG-03` executaram integralmente no **caminho feliz com o LLM real via OpenRouter** (`AI Agent de Governança Estratégica`, registrando `modo_governanca: "llm_ai_agent_n8n"` e `motivo_fallback_llm: null`, sem acionar o nó `Fallback Determinístico de Governança`), enquanto `REG-04` validou a falha controlada e o disparo real do `Error Workflow` (`Error Trigger`).
 
 ### Comando de Reprodução
 
@@ -28,14 +28,14 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
 
 ## 2. Quadro-Resumo dos Resultados Registrados
 
-**Data/Hora da Execução:** `2026-11-21T22:44:26.180416+00:00` — **Total: 4/4 cenários aprovados (`PASS`)**
+**Data/Hora da Execução:** `2026-12-06T22:45:48.277275+00:00` — **Total: 4/4 cenários aprovados (`PASS`)**
 
 | ID | Cenário Testado | Execução n8n (`executionId`) | Output Esperado Principal | Output Real Obtido | Status |
 | :---: | :--- | :---: | :--- | :--- | :---: |
-| **`REG-01`** | Contrato TechSolutions × Alfa (`R$ 120.000,00`, multa `20%`) | `29` (`success`) | `HTTP 200`, `Score=86.67`, `ALTO`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA` | `HTTP 200`, `Score=86.67`, `ALTO`, `itens_nao_conformes=0`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA` | **PASS** |
-| **`REG-02`** | Contrato TechSolutions × CloudCorp (data por extenso PT-BR `"1º de março de 2026"`, multa `8%`) | `30` (`success`) | `HTTP 200`, `data_inicio_iso="2026-03-01"`, `Score=100.0`, `BAIXO`, `APROVADO_SUMARIAMENTE` | `HTTP 200`, `data_inicio_iso="2026-03-01"`, `Score=100`, `BAIXO`, `APROVADO_SUMARIAMENTE` | **PASS** |
-| **`REG-03`** | Contrato crítico TechSolutions × FraudeTech (`SUSPENSA` no CEIS, multa `30%`, `36m`, aviso `15d`) | `31` (`success`) | `HTTP 200`, `situacao_cadastral="SUSPENSA"`, `CRITICO`, `itens_nao_conformes=3`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA` | `HTTP 200`, `situacao_cadastral="SUSPENSA"`, `Score=24`, `CRITICO`, `itens_nao_conformes=3`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA` | **PASS** |
-| **`REG-04`** | Falha de integração simulada no Agente 2 (`agent2_url_override="http://127.0.0.1:18999"`) | `32` (`error`) → **`33` (`ErrorTrigger`, `success`)** | Orquestrador `status="error"`, disparo automático do `Error Workflow` (`mode="error"`, `status="success"`), alerta `CRITICA` / `AGENTE_2_CONFORMIDADE` | Webhook `HTTP 500`, `execId 32` (`error`) → **`execId 33` (`mode="error"`, `status="success"`)** e alerta JSON entregue em `:8099/alertas` | **PASS** |
+| **`REG-01`** | Contrato TechSolutions × Alfa (`R$ 120.000,00`, multa `20%`) | `500` (`success`) | `HTTP 200`, `Score=86.67`, `ALTO`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA`, `llm_ai_agent_n8n` | `HTTP 200`, `Score=86.67`, `ALTO`, `itens_nao_conformes=0`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA`, `llm_ai_agent_n8n` | **PASS** |
+| **`REG-02`** | Contrato TechSolutions × CloudCorp (data por extenso PT-BR `"1º de março de 2026"`, multa `8%`) | `504` (`success`) | `HTTP 200`, `data_inicio_iso="2026-03-01"`, `Score=100.0`, `BAIXO`, `APROVADO_SUMARIAMENTE`, `llm_ai_agent_n8n` | `HTTP 200`, `data_inicio_iso="2026-03-01"`, `Score=100`, `BAIXO`, `APROVADO_SUMARIAMENTE`, `llm_ai_agent_n8n` | **PASS** |
+| **`REG-03`** | Contrato crítico TechSolutions × FraudeTech (`SUSPENSA` no CEIS, multa `30%`, `36m`, aviso `15d`) | `505` (`success`) | `HTTP 200`, `situacao_cadastral="SUSPENSA"`, `CRITICO`, `itens_nao_conformes=3`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA`, `llm_ai_agent_n8n` | `HTTP 200`, `situacao_cadastral="SUSPENSA"`, `Score=24`, `CRITICO`, `itens_nao_conformes=3`, `BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA`, `llm_ai_agent_n8n` | **PASS** |
+| **`REG-04`** | Falha de integração simulada no Agente 2 (`agent2_url_override="http://127.0.0.1:18999"`) | `506` (`error`) → **`507` (`ErrorTrigger`, `success`)** | Orquestrador `status="error"`, disparo automático do `Error Workflow` (`mode="error"`, `status="success"`), alerta `CRITICA` / `AGENTE_2_CONFORMIDADE` | Webhook `HTTP 500`, `execId 506` (`error`) → **`execId 507` (`mode="error"`, `status="success"`)** e alerta JSON entregue em `:8099/alertas` | **PASS** |
 
 ---
 
@@ -43,7 +43,7 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
 
 ### 3.1. `REG-01` — Contrato Padrão com Alçada Diretoria e Multa em Zona de Alerta
 
-- **Objetivo:** Validar o fluxo assíncrono completo (Agente 1 + polling + roteador + Agente 2 + polling + `Merge` + fallback do `AI Agent Node`) para um contrato acima da alçada gerencial (`120.000,00` BRL > `100.000,00` BRL) e multa rescisória de `20%` com fornecedor ativo (`Alfa Consultoria em IA S.A.`, score `88.5`, alçada `150.000,00` BRL).
+- **Objetivo:** Validar o fluxo assíncrono completo no caminho feliz (Agente 1 + polling + roteador + Agente 2 + polling + `Merge` + `AI Agent Node` via LLM real) para um contrato acima da alçada gerencial (`120.000,00` BRL > `100.000,00` BRL) e multa rescisória de `20%` com fornecedor ativo (`Alfa Consultoria em IA S.A.`, score `88.5`, alçada `150.000,00` BRL).
 - **Input Enviado (`POST http://127.0.0.1:5678/webhook/tp5-analise-contrato`):**
   ```json
   {
@@ -59,13 +59,13 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
   - `score_conformidade = 86.67`
   - `nivel_risco_geral = "ALTO"` (gatilho de alçada > `100k` BRL com classificação `ALTO` pela política `POL-COMPLIANCE-2026-V2`)
   - `decisao_governanca = "BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA"`
-- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 29`):**
+- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 500`):**
   ```json
   {
     "http_status": 200,
     "status_pipeline": "FINALIZADO_COM_SUCESSO",
-    "n8n_execution_id": 29,
-    "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+    "n8n_execution_id": 500,
+    "modo_governanca": "llm_ai_agent_n8n",
     "valor_total_brl": 120000,
     "data_inicio_iso": "2026-01-15",
     "situacao_cadastral": "ATIVA",
@@ -97,13 +97,13 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
   - `score_conformidade = 100.0`
   - `nivel_risco_geral = "BAIXO"`
   - `decisao_governanca = "APROVADO_SUMARIAMENTE"`
-- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 30`):**
+- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 504`):**
   ```json
   {
     "http_status": 200,
     "status_pipeline": "FINALIZADO_COM_SUCESSO",
-    "n8n_execution_id": 30,
-    "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+    "n8n_execution_id": 504,
+    "modo_governanca": "llm_ai_agent_n8n",
     "valor_total_brl": 60000,
     "data_inicio_iso": "2026-03-01",
     "situacao_cadastral": "ATIVA",
@@ -134,13 +134,13 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
   - `nivel_risco_geral = "CRITICO"`
   - `itens_nao_conformes = 3`
   - `decisao_governanca = "BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA"`
-- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 31`):**
+- **Resultado Registrado (`status: PASS`, `n8n_execution_id: 505`):**
   ```json
   {
     "http_status": 200,
     "status_pipeline": "FINALIZADO_COM_SUCESSO",
-    "n8n_execution_id": 31,
-    "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+    "n8n_execution_id": 505,
+    "modo_governanca": "llm_ai_agent_n8n",
     "valor_total_brl": 240000,
     "data_inicio_iso": "2026-06-01",
     "situacao_cadastral": "SUSPENSA",
@@ -171,13 +171,13 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
   - `error_workflow_mode = "error"`
   - `error_workflow_status = "success"`
   - `alerta_origem = "AGENTE_2_CONFORMIDADE"` e `alerta_severidade = "CRITICA"`
-- **Resultado Registrado (`status: PASS`, `orquestrador_execution_id: 32` → `error_workflow_execution_id: 33`):**
+- **Resultado Registrado (`status: PASS`, `orquestrador_execution_id: 506` → `error_workflow_execution_id: 507`):**
   ```json
   {
     "http_status_webhook": 500,
-    "orquestrador_execution_id": 32,
+    "orquestrador_execution_id": 506,
     "orquestrador_status": "error",
-    "error_workflow_execution_id": 33,
+    "error_workflow_execution_id": 507,
     "error_workflow_mode": "error",
     "error_workflow_status": "success",
     "alerta_recebido": {
@@ -189,12 +189,12 @@ Os testes regressivos do TP5 foram executados de ponta a ponta sobre o **motor r
       "origem_classificada": "AGENTE_2_CONFORMIDADE",
       "workflow_id": "wfOrqTp5Contratos01",
       "workflow_nome": "TP5 - Orquestrador Multi-Agentes Producao",
-      "execution_id_origem": "32",
+      "execution_id_origem": "506",
       "execution_mode": "webhook",
       "ultimo_no_executado": "Agente 2: Submeter POST /run",
       "mensagem_erro_sanitizada": "The service refused the connection - perhaps it is offline",
       "acao_recomendada": "Verificar disponibilidade do Agente 2 (porta 8002 / logs FastAPI) antes de aprovar o contrato.",
-      "registrado_em": "2026-11-21T22:44:24.884Z"
+      "registrado_em": "2026-12-06T22:45:46.960Z"
     }
   }
   ```

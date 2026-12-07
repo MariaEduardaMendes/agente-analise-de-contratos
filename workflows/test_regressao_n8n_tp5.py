@@ -274,7 +274,7 @@ def _disparar_webhook_com_retry(url: str, payload: Dict[str, Any], espera_erro_h
     ultimo_exc: Optional[Exception] = None
     for tentativa in range(6):
         try:
-            r = requests.post(url, json=payload, timeout=90)
+            r = requests.post(url, json=payload, timeout=150)
             if r.status_code == 404 and tentativa < 5:
                 time.sleep(1.5)
                 continue
@@ -383,7 +383,7 @@ def main() -> None:
     n8n_env["AGENT1_BASE_URL"] = "http://127.0.0.1:8001"
     n8n_env["AGENT2_BASE_URL"] = "http://127.0.0.1:8002"
     n8n_env["POLLING_INTERVAL_SECONDS"] = "1"
-    n8n_env["POLLING_MAX_ATTEMPTS"] = "25"
+    n8n_env["POLLING_MAX_ATTEMPTS"] = "60"
     n8n_env["HTTP_TIMEOUT_MS"] = "20000"
     n8n_env["OPENROUTER_BASE_URL"] = "https://openrouter.ai/api/v1"
     n8n_env["OPENROUTER_MODEL"] = "nvidia/nemotron-3.5-lightning:free"
@@ -474,7 +474,7 @@ def main() -> None:
             stdout=n8n_log_fh,
             stderr=subprocess.STDOUT,
         )
-        _aguardar_http("http://127.0.0.1:5678/healthz", "n8n v2.47.7", timeout_s=50.0)
+        _aguardar_http("http://127.0.0.1:5678/healthz", "n8n v2.47.7", timeout_s=90.0)
         _aguardar_publicacao_n8n(timeout_s=45.0)
         time.sleep(1.0)
 
@@ -595,6 +595,12 @@ def main() -> None:
                 assert aud["itens_nao_conformes"] == esp["itens_nao_conformes"]
             assert aud["nivel_risco_geral"] == esp["nivel_risco_geral"]
             assert dt["decisao_governanca"] == esp["decisao_governanca"]
+            assert body.get("modo_governanca") == "llm_ai_agent_n8n", (
+                f"{cen['id']} caiu em fallback ({body.get('modo_governanca')}): {body.get('motivo_fallback_llm')}"
+            )
+            assert not body.get("motivo_fallback_llm"), (
+                f"{cen['id']} retornou motivo_fallback_llm: {body.get('motivo_fallback_llm')}"
+            )
 
             resultados_regressivos.append(
                 {

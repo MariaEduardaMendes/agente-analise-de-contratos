@@ -26,7 +26,7 @@ Este documento define o contrato formal de identidade, comportamento, responsabi
 ### 2.1. Fluxo Cognitivo e Reconciliação Determinística (`agente_auditoria.py`)
 1. **Sanitização Prévia (`seguranca.py`):** todo `dados_contrato` passa por `sanitizar_payload_contrato` (validação de profundidade `<= 6` níveis, remoção de caracteres invisíveis e neutralização de injeções em strings), preservando intactos os campos numéricos para o cálculo.
 2. **Linha de Base Determinística:** antes mesmo da chamada ao modelo, `avaliar_conformidade_contrato` computa `audit_baseline = auditar_parametros_contratuais_fn(**params)` e injeta a `Data de referência da auditoria` atual no prompt do usuário dentro de `<dados_contrato_nao_confiaveis>`.
-3. **Captura Segura e Invariantes:** o `Agent` utiliza `ModelSettings(tool_choice="required")`, `max_turns=4` e schema intermediário `RelatorioAuditoriaBrutoLLM` sob `_LOCK_RUNNER` e timeout de **`55.0s`** (`_executar_runner_com_timeout`).
+3. **Captura Segura e Invariantes:** o `Agent` utiliza `ModelSettings(tool_choice="required")`, `max_turns=4` e schema intermediário `RelatorioAuditoriaBrutoLLM` sob `_LOCK_RUNNER` e timeout de **`22.0s`** (`_executar_runner_com_timeout`; cliente OpenRouter com `timeout=15.0, max_retries=0`).
 4. **Guarda de Coerência e Filtragem de Saída:**
    - Recomendações emitidas pelo modelo passam por `filtrar_recomendacoes_seguras` para descartar instruções suspeitas.
    - `parecer_executivo_markdown` do LLM só é mantido se suas contagens, risco e score coincidirem com `audit_baseline` e não contiverem datas alucinadas (`"2025-08-27"`); caso contrário, `_construir_itens_e_relatorio` regenera o Markdown fielmente.
@@ -47,7 +47,7 @@ Este documento define o contrato formal de identidade, comportamento, responsabi
 
 ### 3.2. Restrições de Segurança e Validação (`seguranca.py` & `models.py`)
 - **Proteção contra Prompt Injection Indireto (OWASP LLM01):** rejeita JSON com profundidade `> 6` níveis ou tamanho `> 50.000` bytes (`HTTP 422`), ignora comandos contidos em títulos/objetos/restrições jurídicas e filtra recomendações maliciosas.
-- **Controle de Acesso HTTP (`OWASP API2`):** exige header `X-API-Key` em `POST /run` e `GET /status/{task_id}` (comparado via `hmac.compare_digest`) sempre que `AGENT2_API_KEY` ou `AGENTE_API_KEY` estiver configurada.
+- **Controle de Acesso HTTP (`OWASP API2`):** exige header `X-API-Key` em `POST /run`, `GET /status/{task_id}` e `GET /politica` (comparado via `hmac.compare_digest`) sempre que `AGENT2_API_KEY` ou `AGENTE_API_KEY` estiver configurada.
 - **Redação de Erros (`OWASP LLM06`):** `sanitizar_mensagem_erro` mascara segredos `sk-*`, `Bearer *` e `*_API_KEY=*` (limite `300` caracteres) antes de gravar `error` em `tarefas_db`.
 - **Invariante Quantitativa (`RelatorioConformidade`):** `validar_consistencia_quantitativa` exige `len(itens_auditados) == total_regras_auditadas == itens_conformes + itens_alerta + itens_nao_conformes` e correspondência exata com os status da lista.
 
@@ -62,7 +62,7 @@ Este documento define o contrato formal de identidade, comportamento, responsabi
 
 | Plano | Protocolo / Porta Padrão | Endpoints / Operações | Autenticação / Segurança |
 | :--- | :--- | :--- | :--- |
-| **API REST Assíncrona** ([`main.py`](./main.py)) | HTTP FastAPI — porta **`8002`** | `POST /run` (`202 Accepted`), `GET /status/{task_id}` (`200 OK` / `404`), `GET /health` (`200 OK` com blocos `security` e `mcp_server`) | `X-API-Key` condicional via `AGENT2_API_KEY` em `/run` e `/status/{task_id}` |
+| **API REST Assíncrona e Política** ([`main.py`](./main.py)) | HTTP FastAPI — porta **`8002`** | `POST /run` (`202 Accepted`), `GET /status/{task_id}` (`200 OK` / `404`), `GET /politica` (`POL-COMPLIANCE-2026-V2`), `GET /health` (`200 OK` com blocos `security` e `mcp_server`) | `X-API-Key` condicional via `AGENT2_API_KEY` em `/run`, `/status/{task_id}` e `/politica` |
 | **Servidor MCP** ([`mcp_server.py`](./mcp_server.py)) | FastMCP — `stdio` ([`.mcp.json`](./.mcp.json)) ou `streamable-http` / `sse` — porta **`8012`** (`/mcp`) | `auditar_parametros_contratuais`, `consultar_politica_compliance` | `strict_input_validation=True`, `ToolAnnotations` somente leitura, `stdout -> stderr` |
 
 ---

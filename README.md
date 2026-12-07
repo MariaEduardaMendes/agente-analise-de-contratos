@@ -14,7 +14,7 @@ Este projeto implementa um **sistema multi-agente assíncrono, desacoplado e pro
 Na consolidação final (**TP5**), os dois agentes operam como projetos independentes em plano dual (**REST assíncrono + Model Context Protocol**), coordenados exclusivamente pelo **n8n** em nível de produção:
 
 1. **Agente 1 — Extrator Enriquecido de Contratos (`agent1/`, HTTP `:8001` | MCP `:8011`):**
-   - Microsserviço FastAPI (`main.py`) com execução real via OpenAI Agents SDK (`Runner.run` / OpenRouter com `ModelSettings(tool_choice="required")`, lock e timeout de `55s`) e contingência determinística para indisponibilidade externa (`429 RateLimitError`).
+   - Microsserviço FastAPI (`main.py`) com execução real via OpenAI Agents SDK (`Runner.run` / OpenRouter com `ModelSettings(tool_choice="required")`, lock e timeout de `22s`, além de `GET /fornecedores` e `GET /documentos`) e contingência determinística para indisponibilidade externa (`429 RateLimitError`).
    - Ferramentas determinísticas `@function_tool` (`tools.py`): `_parse_data_flexivel` com suporte a extenso PT-BR e `calendar.monthrange`, `_formatar_brl` com validação em centavos e guardas `> 0`, e consulta parametrizada ao `cadastro_fornecedores` + RAG vetorial (`rag_documentos`) + `SQLiteSession` em `banco_memoria_contratos.db`.
    - Servidor **FastMCP** (`mcp_server.py`, `agente1-extracao-contratos`) expondo `normalizar_prazos_e_datas`, `extrair_e_validar_tabela_financeira` e `consultar_cadastro_fornecedor` via `stdio` e `streamable-http` com schemas Pydantic v2 e `ToolAnnotations` somente leitura.
    - Controles de segurança em [`agent1/seguranca.py`](agent1/seguranca.py) (Prompt Injection OWASP LLM01, `X-API-Key` HMAC opcional, limite `50.000` chars e redação de tokens em erros).
@@ -28,8 +28,9 @@ Na consolidação final (**TP5**), os dois agentes operam como projetos independ
    - Governança e contratos independentes em [`agent2/CLAUDE.md`](agent2/CLAUDE.md), [`agent2/AGENTS.md`](agent2/AGENTS.md), [`agent2/TASK.md`](agent2/TASK.md), [`agent2/TOOLS.md`](agent2/TOOLS.md), [`agent2/.claude/settings.json`](agent2/.claude/settings.json), hooks `PreToolUse`/`PostToolUse`, skill [`auditoria-alcada-e-multa`](agent2/.claude/skills/auditoria-alcada-e-multa/SKILL.md) e subagente isolado [`auditor-clausulas-penais`](agent2/.claude/agents/auditor-clausulas-penais.md).
 
 3. **Orquestração Produtiva, Observabilidade e Fallbacks no n8n (`workflows/`):**
-   - **Workflow de Produção TP5 ([`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json)):** Recebe `POST /webhook/tp5-analise-contrato`, lê configurações via `$env` e segredos via **Credentials Vault** (`cred-agente1-apikey-tp5`, `cred-agente2-apikey-tp5`, `cred-openrouter-tp4`), aplica `retryOnFail` (`3x`), polling com proteção contra timeout, roteamento condicional, `Merge` (`combineByPosition`) e `AI Agent Node` com **Fallback Determinístico de Governança** (`onError: continueErrorOutput`).
-   - **Error Workflow Dedicado ([`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json)):** Captura falhas via **`Error Trigger`**, classifica origem e severidade, redacta tokens e envia alerta JSON parametrizado por `$env.N8N_ALERT_WEBHOOK_URL` (`executionId 32 -> ErrorTrigger executionId 33` validado em produção local).
+   - **Workflow de Produção TP5 ([`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json)):** Recebe `POST /webhook/tp5-analise-contrato`, lê configurações via `$env` (`POLLING_MAX_ATTEMPTS=60`) e segredos via **Credentials Vault** (`cred-agente1-apikey-tp5`, `cred-agente2-apikey-tp5`, `cred-openrouter-tp4`), aplica `retryOnFail` (`3x`), polling com proteção contra timeout, roteamento condicional, `Merge` (`combineByPosition`) e `AI Agent Node` com **Fallback Determinístico de Governança** (`onError: continueErrorOutput`).
+   - **Chatbot Web Visual (`workflows/workflow_tp5_chatbot_web.json`, `wfChatTp5Contratos01`):** Gatilho visual `@n8n/n8n-nodes-langchain.chatTrigger` (`http://127.0.0.1:5678/webhook/chatbot-contratos-tp5/chat`) que atende perguntas estruturadas (`GET /fornecedores`), não estruturadas (`GET /documentos`), regras de compliance (`GET /politica`), além de aceitar anexos `.txt`, `.md` e `.pdf` pelo botão de clipe (`📎`) roteando para análise assíncrona `Agente 1 -> Agente 2` com fallback determinístico de Q&A.
+   - **Error Workflow Dedicado ([`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json)):** Captura falhas via **`Error Trigger`**, classifica origem e severidade, redacta tokens e envia alerta JSON parametrizado por `$env.N8N_ALERT_WEBHOOK_URL` (`executionId 506 -> ErrorTrigger executionId 507` validado em produção local).
    - **Workflows Base do TP4 preservados:** [`workflows/workflow_tp4_orquestrador_completo.json`](workflows/workflow_tp4_orquestrador_completo.json) e sub-workflow modular [`workflows/subworkflow_polling_assincrono.json`](workflows/subworkflow_polling_assincrono.json).
 
 4. **Qualidade, Auditoria, Segurança, Testes e Retrospectiva (`RELATORIO_FINAL_TP5.md`, `tests/`, `docs/`, `evaluation/`, `integration/`):**
@@ -99,7 +100,9 @@ agente-analise-de-contratos/
 ├── .env.example                                # Template de variáveis (LLM, X-API-Key e APP_ENV)
 ├── .claude/settings.json                       # Permissões globais do workspace no Claude Code
 │
-├── docs/                                       # RETROSPECTIVA, APRIMORAMENTOS E AMBIENTE
+├── docs/                                       # RETROSPECTIVA, APRIMORAMENTOS, GUIA E MINUTAS DEMO
+│   ├── GUIA_APRESENTACAO_LABORATORIO.md        # Roteiro prático de apresentação no Chatbot Web
+│   ├── minuta_demo_apresentacao.txt / .pdf     # Minutas de exemplo prontas para upload no chat
 │   ├── retrospectiva_tecnica_tp1_tp5.md        # Retrospectiva técnica TP1 → TP5 e impacto do Claude Code
 │   ├── aprimoramentos_agentes_tp5.md           # Registro das melhorias aplicadas na Tarefa 1 (TP5)
 │   └── CONFIGURACAO_AMBIENTE.md                # Guia de ambiente Python e n8n
@@ -107,7 +110,7 @@ agente-analise-de-contratos/
 ├── agent1/                                     # AGENTE 1 — Extrator Enriquecido (HTTP :8001 | MCP :8011)
 │   ├── CLAUDE.md                               # Diretrizes operacionais de desenvolvimento (Claude Code)
 │   ├── AGENTS.md / TASK.md / TOOLS.md          # Tríade contratual formal e independente do Agente 1
-│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health com MCP/security)
+│   ├── main.py                                 # FastAPI (/run, /status, /health, /fornecedores, /documentos)
 │   ├── mcp_server.py / .mcp.json               # Servidor FastMCP (3 tools) e descoberta MCP isolada
 │   ├── seguranca.py                            # Prompt Injection Guard, X-API-Key HMAC e redação de erros
 │   ├── agente_extracao.py                      # Extrator real via OpenAI Agents SDK + tool_choice="required"
@@ -121,7 +124,7 @@ agente-analise-de-contratos/
 ├── agent2/                                     # AGENTE 2 — Auditor de Risco (HTTP :8002 | MCP :8012)
 │   ├── CLAUDE.md                               # Diretrizes operacionais de desenvolvimento (Claude Code)
 │   ├── AGENTS.md / TASK.md / TOOLS.md          # Tríade contratual formal e independente do Agente 2
-│   ├── main.py                                 # Microsserviço FastAPI (/run, /status, /health com MCP/security)
+│   ├── main.py                                 # FastAPI (/run, /status, /health, /politica com MCP/security)
 │   ├── mcp_server.py / .mcp.json               # Servidor FastMCP (2 tools) e descoberta MCP isolada
 │   ├── seguranca.py                            # Prompt Injection indireto Guard, limites JSON e X-API-Key
 │   ├── agente_auditoria.py                     # Auditor real (RelatorioAuditoriaBrutoLLM + reconciliação)
@@ -133,6 +136,7 @@ agente-analise-de-contratos/
 │
 ├── workflows/                                  # WORKFLOWS n8n, VARIÁVEIS E TESTES REGRESSIVOS
 │   ├── workflow_tp5_orquestrador_producao.json # Pipeline produtivo (wfOrqTp5Contratos01, Vault + $env + Fallback)
+│   ├── workflow_tp5_chatbot_web.json           # Chatbot Web (@n8n/chatTrigger + upload .txt/.md/.pdf + Q&A)
 │   ├── workflow_tp5_error_handler.json         # Error Workflow dedicado (wfErrTp5Contratos01, Error Trigger)
 │   ├── workflow_tp4_orquestrador_completo.json # Pipeline base do TP4
 │   ├── subworkflow_polling_assincrono.json     # Sub-workflow modular reutilizável de polling
@@ -140,7 +144,7 @@ agente-analise-de-contratos/
 │   ├── fallback_e_gestao_falhas.md             # Matriz de fallbacks e resultados regressivos (REG-01..REG-04)
 │   ├── test_regressao_n8n_tp5.py               # Suíte de testes regressivos reais contra engine n8n
 │   ├── test_orquestracao_pipeline.py           # Validação estrutural e E2E do TP4
-│   ├── evidencia_execucao_n8n_tp5.json         # Evidência nativa do n8n v2.47.7 (executionId 29..33)
+│   ├── evidencia_execucao_n8n_tp5.json         # Evidência nativa do n8n v2.47.7 (executionId 500, 504..507)
 │   └── README.md                               # Guia de operação dos workflows
 │
 ├── tests/                                      # DOCUMENTAÇÃO DOS TESTES REGRESSIVOS (TP5)
@@ -148,6 +152,7 @@ agente-analise-de-contratos/
 │   └── testes_regressivos_tp5.md               # Cenários REG-01..REG-04 com inputs, esperados e resultados
 │
 ├── scripts/                                    # VERIFICAÇÃO DE CONTRATOS, HOOKS, MCP E SEGURANÇA
+│   ├── iniciar_apresentacao.ps1                # Sobe Agente 1 (:8001), Agente 2 (:8002) e n8n (:5678) no laboratório
 │   ├── test_claude_hooks.py                    # Testes dos hooks PreToolUse (exit 2) e PostToolUse
 │   ├── verificar_consistencia_especificacao.py # Auditoria Código ↔ CLAUDE.md + isolamento de AGENTS/TASK/TOOLS
 │   ├── gerar_evidencia_mcp_tp5.py              # Testes stdio dos dois servidores + smoke HTTP MCP (:8012)
@@ -212,7 +217,7 @@ claude doctor
 .\.venv\Scripts\python.exe workflows/test_regressao_n8n_tp5.py
 ```
 
-### 3. Workflows n8n no Ambiente Local (`http://localhost:5678`)
-1. Consulte [`workflows/n8n_variables_secrets.env.example`](workflows/n8n_variables_secrets.env.example) e inicie o n8n com `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
-2. Importe e ative [`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json) (`wfErrTp5Contratos01`) e [`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json) (`wfOrqTp5Contratos01`).
-3. Dispare análises diretamente no webhook de produção: `POST http://localhost:5678/webhook/tp5-analise-contrato`.
+### 3. Workflows n8n e Chatbot Web no Ambiente Local (`http://localhost:5678`)
+1. Consulte [`workflows/n8n_variables_secrets.env.example`](workflows/n8n_variables_secrets.env.example) e [`docs/GUIA_APRESENTACAO_LABORATORIO.md`](docs/GUIA_APRESENTACAO_LABORATORIO.md), ou execute `.\scripts\iniciar_apresentacao.ps1` para subir os 3 serviços.
+2. Importe e ative [`workflows/workflow_tp5_error_handler.json`](workflows/workflow_tp5_error_handler.json) (`wfErrTp5Contratos01`), [`workflows/workflow_tp5_orquestrador_producao.json`](workflows/workflow_tp5_orquestrador_producao.json) (`wfOrqTp5Contratos01`) e [`workflows/workflow_tp5_chatbot_web.json`](workflows/workflow_tp5_chatbot_web.json) (`wfChatTp5Contratos01`).
+3. Abra o **Chatbot Web visual** em `http://127.0.0.1:5678/webhook/chatbot-contratos-tp5/chat` (consulta estruturada via `GET /fornecedores`, consulta não estruturada via `GET /documentos`, regras via `GET /politica`, envio de minutas no texto ou por anexo `.txt`/`.md`/`.pdf` no botão `📎` como `docs/minuta_demo_apresentacao.pdf`) ou envie requisições JSON para `POST http://localhost:5678/webhook/tp5-analise-contrato`.

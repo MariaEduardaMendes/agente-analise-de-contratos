@@ -29,7 +29,7 @@ agent2/
 ├── AGENTS.md              # Contrato formal de papel, comportamento e restrições do Agente 2
 ├── TASK.md                # Catálogo formal de tarefas, inputs, outputs e regras do Agente 2
 ├── TOOLS.md               # Contrato formal Pydantic das tools (@function_tool e @mcp.tool)
-├── main.py                # Serviço REST FastAPI com BackgroundTasks (/run, /status e /health)
+├── main.py                # Serviço REST FastAPI (/run, /status, /health e /politica)
 ├── mcp_server.py          # Servidor MCP FastMCP (@mcp.tool() com schemas Pydantic v2)
 ├── seguranca.py           # Controles anti-Indirect Injection, X-API-Key e redação de erros
 ├── agente_auditoria.py     # Agente de auditoria com OpenAI Agents SDK e Runner.run
@@ -75,7 +75,7 @@ agent2/
 
 3. **Arquitetura do Agente 2:**
    - Instanciado como `Agent(name="AgenteAuditoriaRisco", tools=[auditar_parametros_contratuais], model_settings=ModelSettings(tool_choice="required"), output_type=AgentOutputSchema(RelatorioAuditoriaBrutoLLM, strict_json_schema=False))`.
-   - Executa via `Runner.run` (com lock `_LOCK_RUNNER` e timeout de `55s`) para invocar obrigatoriamente a tool, interpretar o diagnóstico e redigir recomendações e parecer em Markdown; a saída final é sempre reconciliada e validada pelo contrato estrito `RelatorioConformidade`.
+   - Executa via `Runner.run` (com lock `_LOCK_RUNNER` e timeout de `22s`) para invocar obrigatoriamente a tool, interpretar o diagnóstico e redigir recomendações e parecer em Markdown; a saída final é sempre reconciliada e validada pelo contrato estrito `RelatorioConformidade`.
 
 ### 3.1. Servidor MCP (FastMCP — `mcp_server.py`)
 
@@ -162,6 +162,9 @@ Consulta o progresso e o parecer tipado da auditoria.
     "error": null
   }
   ```
+
+### 4.3. Endpoint Somente Leitura de Política Normativa (`GET /politica`)
+- Retorna em `HTTP 200 OK` os parâmetros vigentes de `POL-COMPLIANCE-2026-V2` (`consultar_base_regras_negocio_fn`), protegido por `X-API-Key` condicional (`AGENT2_API_KEY`) para uso por interfaces conversacionais e dashboards.
 
 ---
 

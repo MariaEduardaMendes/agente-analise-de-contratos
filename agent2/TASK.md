@@ -13,6 +13,7 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
 | **`TASK-A2-03`** | Consulta aos parâmetros normativos vigentes | `tools.py` + `mcp_server.py` (`consultar_politica_compliance`) | *(sem argumentos)* | `PoliticaComplianceOutput` |
 | **`TASK-A2-04`** | Auditoria isolada de cláusula penal rescisória | `subagente_penalidades.py` (`auditar_clausula_penal`) | `percentual_multa`, `base_calculo` | `ItemAuditoria` |
 | **`TASK-A2-05`** | Defesa anti-Indirect Injection, autenticação e healthcheck | `seguranca.py` + `main.py` (`GET /health`) | JSON estruturado + `X-API-Key` | `200`/`202`/`401`/`422` + recomendações filtradas |
+| **`TASK-A2-06`** | Exposição REST da política de compliance (somente leitura) | `main.py` (`GET /politica`) + `tools.py` | Header `X-API-Key` (opcional) | JSON com parâmetros vigentes de `POL-COMPLIANCE-2026-V2` |
 
 ---
 
@@ -80,7 +81,7 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
        "parecer_executivo_markdown": "# Parecer de Conformidade e Risco Contratual..."
      }
      ```
-- **Falha / Contingência:** se o LLM falhar ou exceder `55s`, `_construir_itens_e_relatorio` constrói `RelatorioConformidade` integralmente a partir de `audit_baseline`; erros inesperados gravam `status = "error"` com `sanitizar_mensagem_erro(exc)`.
+- **Falha / Contingência:** se o LLM falhar ou exceder `22s`, `_construir_itens_e_relatorio` constrói `RelatorioConformidade` integralmente a partir de `audit_baseline`; erros inesperados gravam `status = "error"` com `sanitizar_mensagem_erro(exc)`.
 
 ---
 
@@ -124,3 +125,10 @@ Este documento especifica todas as tarefas executadas de forma autônoma pelo **
   - `filtrar_recomendacoes_seguras(lista)` -> remove recomendações contaminadas.
   - `verificar_api_key(X-API-Key)` -> `HTTP 401 Unauthorized` se `AGENT2_API_KEY` estiver ativa e divergir.
   - `GET /health` -> `HTTP 200 OK` com `status: "healthy"`, `service: "agente-2-conformidade"`, `security` (`api_key_auth_enabled`, `prompt_injection_guard`, `max_payload_bytes: 50000`) e `mcp_server` (`name`, `tools`, `transports`, `default_http_port: 8012`).
+
+---
+
+## `TASK-A2-06` — Consulta REST Somente Leitura da Política Corporativa
+
+- **Objetivo:** Permitir que fluxos visuais e orquestradores consultem os parâmetros vigentes da política `POL-COMPLIANCE-2026-V2` diretamente via HTTP sem submeter um job assíncrono de auditoria.
+- **Gatilho e Saída:** `GET /politica` (`X-API-Key` condicional) -> `HTTP 200 OK` com `{"politica": ...}` contendo os tetos de multa rescisória (`10%` e `20%`), alçada gerencial (`100000.0`), aviso prévio mínimo (`30`), vigência máxima sem renovação (`24`) e score mínimo do fornecedor (`75.0`).

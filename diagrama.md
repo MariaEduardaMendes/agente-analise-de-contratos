@@ -10,7 +10,7 @@ Este documento detalha os **entregáveis de arquitetura da solução**, especifi
 
 | # | Entregável | Definição no Projeto | Implementação / Artefato Real |
 | :-: | :--- | :--- | :--- |
-| **1** | **Gatilho n8n** | Webhook HTTP / Chatbot Web / Telegram | Nó de Entrada n8n (`Webhook Trigger`) recebendo requisições com o documento contratual |
+| **1** | **Gatilho n8n** | Webhook HTTP / Chatbot Web / Telegram | Gatilho Webhook (`wfOrqTp5Contratos01`) e **Chatbot Web visual** (`wfChatTp5Contratos01` em `/webhook/chatbot-contratos-tp5/chat` com suporte a anexos `.txt`/`.md`/`.pdf`) |
 | **2** | **Fonte de Informações** | • **Não Estruturada:** Minuta Contratual em texto bruto.<br/>• **Estruturada:** Banco Relacional Corporativo de Negócio (`cadastro_fornecedores` no SQLite). | • `agent1/contrato_exemplo.txt`<br/>• Tabela `cadastro_fornecedores` em `banco_memoria_contratos.db` e tool `consultar_cadastro_fornecedor` |
 | **3** | **Diagrama de Arquitetura** | Imagem formal com os 9 componentes interligados | `diagrama.png` (incorporado acima) e especificação Mermaid |
 | **4** | **Descrição dos 9 Componentes** | Responsabilidade e fronteira técnica de cada componente | Seção 3 deste documento |
@@ -22,7 +22,7 @@ Este documento detalha os **entregáveis de arquitetura da solução**, especifi
 
 ## ⚡ 1. Gatilho do Workflow (n8n Trigger)
 
-O fluxo é iniciado através de um **Webhook HTTP do n8n** (com suporte alternativo a bots de **Telegram** e **Chatbot Web** corporativo):
+O fluxo suporta tanto disparo por **Webhook HTTP** (`POST /webhook/tp5-analise-contrato`) quanto o **Chatbot Web visual** (`@n8n/n8n-nodes-langchain.chatTrigger` em `workflows/workflow_tp5_chatbot_web.json` — com perguntas estruturadas/não estruturadas em chat e anexo de minutas `.txt`, `.md` e `.pdf` via botão de clipe `📎`):
 - **Método:** `POST /webhook/auditar-contrato`
 - **Payload Recebido:**
   ```json
@@ -62,8 +62,8 @@ Para atender estritamente à Rubrica 12, o sistema opera sobre duas naturezas di
 3. **Componente 3: Terceiro Agente n8n (Router & Merger):** Orquestrador de fluxo do n8n que interpreta a pergunta de dupla intenção, encaminha as etapas para os Agentes 1 e 2 via HTTP REST e consolida o parecer final.
 4. **Componente 4: Módulo de Chamadas Assíncronas (Polling /status):** Mecanismo de despacho não-bloqueante (`POST /run` retornando `202 Accepted` e polling periódico em `GET /status/{task_id}`).
 5. **Componente 5: APIs REST dos Agentes (Microsserviços FastAPI):**
-   - Agente 1: Porta `8001` (`/run`, `/status/{task_id}`, `/health`)
-   - Agente 2: Porta `8002` (`/run`, `/status/{task_id}`, `/health`)
+   - Agente 1: Porta `8001` (`/run`, `/status/{task_id}`, `/fornecedores`, `/documentos`, `/health`)
+   - Agente 2: Porta `8002` (`/run`, `/status/{task_id}`, `/politica`, `/health`)
 6. **Componente 6: Agente 1: Extrator Enriquecido (Motor Python + LLM Real):** Agente executado via `Runner.run` com OpenAI Agents SDK, acoplado a `@function_tool` de prazos, finanças e cadastro de fornecedores, com saída tipada `DadosContratoExtraido`.
 7. **Componente 7: Memória Persistente & RAG do Agente 1 (SQLite):**
    - `sessoes_historico`: Histórico conversacional via `SQLiteSession`.

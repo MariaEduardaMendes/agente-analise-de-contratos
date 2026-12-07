@@ -1,0 +1,1166 @@
+{
+  "id": "wfChatTp5Contratos01",
+  "name": "TP5 - Chatbot Web Multi-Agentes (Estruturado e Nao Estruturado)",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "authentication": "none",
+        "initialMessages": "Olá! Sou o Assistente Multi-Agente de Contratos.\nPosso responder perguntas sobre:\n• Dados estruturados (cadastro_fornecedores: CNPJs, scores, alçadas e situação)\n• Dados não estruturados (contratos de exemplo em texto livre e precedentes RAG)\n• Análise completa automática ao colar uma minuta ou anexar arquivo (.txt, .md, .pdf) pelo botão de clipe 📎.",
+        "availableInChat": false,
+        "options": {
+          "allowFileUploads": true,
+          "allowedFilesMimeTypes": "text/plain,text/markdown,application/pdf,.txt,.md,.pdf",
+          "allowedOrigins": "*",
+          "inputPlaceholder": "Digite sua pergunta (estruturada / não estruturada) ou anexe um contrato (.txt, .md, .pdf)...",
+          "loadPreviousSession": "notSupported",
+          "responseMode": "lastNode",
+          "subtitle": "Agente 1 (Dados Estruturados e Minutas) + Agente 2 (Auditoria e Compliance)",
+          "title": "Assistente Multi-Agente de Contratos"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1160,
+        300
+      ],
+      "id": "node-chat-tp5-trigger",
+      "name": "Chatbot Web (When chat message received)",
+      "webhookId": "chatbot-contratos-tp5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-has-files",
+              "leftValue": "={{ Array.isArray($json.files) && $json.files.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -900,
+        300
+      ],
+      "id": "node-chat-tp5-has-files",
+      "name": "Possui Arquivo Anexado?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-is-pdf",
+              "leftValue": "={{ (($json.files && $json.files[0] && $json.files[0].mimeType) || '').toLowerCase().includes('pdf') || (($json.files && $json.files[0] && $json.files[0].fileExtension) || '').toLowerCase() === 'pdf' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -640,
+        140
+      ],
+      "id": "node-chat-tp5-is-pdf",
+      "name": "Anexo e PDF?"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "data0",
+        "options": {
+          "joinPages": true,
+          "keepSource": "json"
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -380,
+        40
+      ],
+      "id": "node-chat-tp5-extract-pdf",
+      "name": "Extrair Texto do PDF"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data0",
+        "destinationKey": "texto_anexo",
+        "options": {
+          "encoding": "utf8",
+          "keepSource": "json",
+          "stripBOM": true
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -380,
+        220
+      ],
+      "id": "node-chat-tp5-extract-txt",
+      "name": "Extrair Texto do Arquivo"
+    },
+    {
+      "parameters": {
+        "jsCode": "let envVars = {};\ntry {\n  envVars = $env || {};\n} catch (e) {\n  envVars = {};\n}\n\nconst chatInputOriginal = String($json.chatInput || $json.message || $json.texto_contrato || '').trim();\nconst textoAnexo = String($json.texto_anexo || $json.text || '').trim();\nconst nomeArquivoAnexo = ($json.files && $json.files[0] && $json.files[0].fileName) || null;\n\nif (!chatInputOriginal && !textoAnexo) {\n  throw new Error('[CHAT_ENTRADA_VAZIA] Envie uma pergunta ou anexe uma minuta contratual.');\n}\n\nlet ehMinutaCompleta = false;\nlet chatInput = chatInputOriginal;\nlet anexoEnviado = null;\n\nif (textoAnexo) {\n  const ehPerguntaPontual = chatInputOriginal.includes('?') || /(qual|quais|quem|quanto|quando|como|existe|por que|resuma)/i.test(chatInputOriginal);\n  const ehPedidoAnaliseGeral = !chatInputOriginal || (!ehPerguntaPontual && /(analis|audit|avali|verifiq|revis|process|contrato|minuta|arquivo|pdf)/i.test(chatInputOriginal));\n  if (!chatInputOriginal || ehPedidoAnaliseGeral) {\n    ehMinutaCompleta = true;\n    chatInput = textoAnexo;\n  } else {\n    ehMinutaCompleta = false;\n    chatInput = chatInputOriginal;\n    anexoEnviado = {\n      arquivo: nomeArquivoAnexo || 'contrato_anexado',\n      conteudo: textoAnexo\n    };\n  }\n} else {\n  const temMarcadoresContrato =\n    /(contratante|contratada|cl[aá]usula|instrumento\\s+particular)/i.test(chatInputOriginal) &&\n    /\\d{2}\\.?\\d{3}\\.?\\d{3}\\/?\\d{4}-?\\d{2}/.test(chatInputOriginal) &&\n    /(valor|r\\$)/i.test(chatInputOriginal) &&\n    /(multa|vig[eê]ncia)/i.test(chatInputOriginal);\n  ehMinutaCompleta = chatInputOriginal.length >= 220 && temMarcadoresContrato;\n}\n\nreturn [{\n  json: {\n    chatInput,\n    nome_arquivo_anexo: nomeArquivoAnexo,\n    anexo_enviado: anexoEnviado,\n    sessionId: String($json.sessionId || `chat-${Date.now()}`),\n    eh_minuta_completa: ehMinutaCompleta,\n    config: {\n      agent1_base_url: String(envVars.AGENT1_BASE_URL || 'http://127.0.0.1:8001').replace(/\\/$/, ''),\n      agent2_base_url: String(envVars.AGENT2_BASE_URL || 'http://127.0.0.1:8002').replace(/\\/$/, ''),\n      polling_interval_seconds: Math.max(1, Number(envVars.POLLING_INTERVAL_SECONDS || 1)),\n      polling_max_attempts: Math.max(45, Number(envVars.POLLING_MAX_ATTEMPTS || 60)),\n      http_timeout_ms: Math.max(2000, Number(envVars.HTTP_TIMEOUT_MS || 20000))\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "node-chat-tp5-classify",
+      "name": "Classificar Mensagem do Chat"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-eh-minuta",
+              "leftValue": "={{ $json.eh_minuta_completa }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "node-chat-tp5-if-minuta",
+      "name": "E Minuta Contratual Completa?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.agent1_base_url }}/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"texto_contrato\": {{ JSON.stringify($json.chatInput) }}\n}",
+        "options": {
+          "timeout": "={{ $json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        520,
+        120
+      ],
+      "id": "node-chat-tp5-a1-run",
+      "name": "Agente 1: Submeter POST /run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Classificar Mensagem do Chat').first().json.config;\nreturn [{\n  json: {\n    task_id: $json.task_id,\n    base_url: cfg.agent1_base_url,\n    intervalo_segundos: cfg.polling_interval_seconds,\n    max_tentativas: cfg.polling_max_attempts,\n    http_timeout_ms: cfg.http_timeout_ms,\n    tentativa_atual: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        120
+      ],
+      "id": "node-chat-tp5-a1-prep",
+      "name": "Agente 1: Preparar Polling"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.intervalo_segundos }}",
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        120
+      ],
+      "id": "node-chat-tp5-a1-wait",
+      "name": "Wait (Polling Agente 1)"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Agente 1: Preparar Polling').first().json.base_url }}/status/{{ $('Agente 1: Preparar Polling').first().json.task_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Agente 1: Preparar Polling').first().json.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        1180,
+        120
+      ],
+      "id": "node-chat-tp5-a1-status",
+      "name": "Agente 1: Consultar GET /status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const anterior = $('Agente 1: Preparar Polling').first().json;\nconst tentativaAtual = ($('Wait (Polling Agente 1)').first().json.tentativa_atual || 0) + 1;\nreturn [{\n  json: {\n    ...$json,\n    base_url: anterior.base_url,\n    intervalo_segundos: anterior.intervalo_segundos,\n    max_tentativas: anterior.max_tentativas,\n    http_timeout_ms: anterior.http_timeout_ms,\n    tentativa_atual: tentativaAtual\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        120
+      ],
+      "id": "node-chat-tp5-a1-consolidate",
+      "name": "Agente 1: Consolidar Polling"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-a1-done",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1620,
+        120
+      ],
+      "id": "node-chat-tp5-a1-if-done",
+      "name": "Agente 1 Concluído?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-a1-err",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "cond-chat-a1-timeout",
+              "leftValue": "={{ $json.tentativa_atual }}",
+              "rightValue": "={{ $json.max_tentativas }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1620,
+        280
+      ],
+      "id": "node-chat-tp5-a1-if-err",
+      "name": "Agente 1 Falhou ou Timeout?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Classificar Mensagem do Chat').first().json.config.agent2_base_url }}/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"dados_contrato\": {{ JSON.stringify($json.data) }}\n}",
+        "options": {
+          "timeout": "={{ $('Classificar Mensagem do Chat').first().json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        1860,
+        120
+      ],
+      "id": "node-chat-tp5-a2-run",
+      "name": "Agente 2: Submeter POST /run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente2-apikey-tp5",
+          "name": "Agente 2 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Classificar Mensagem do Chat').first().json.config;\nreturn [{\n  json: {\n    task_id: $json.task_id,\n    base_url: cfg.agent2_base_url,\n    intervalo_segundos: cfg.polling_interval_seconds,\n    max_tentativas: cfg.polling_max_attempts,\n    http_timeout_ms: cfg.http_timeout_ms,\n    tentativa_atual: 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        120
+      ],
+      "id": "node-chat-tp5-a2-prep",
+      "name": "Agente 2: Preparar Polling"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.intervalo_segundos }}",
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2300,
+        120
+      ],
+      "id": "node-chat-tp5-a2-wait",
+      "name": "Wait (Polling Agente 2)"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Agente 2: Preparar Polling').first().json.base_url }}/status/{{ $('Agente 2: Preparar Polling').first().json.task_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Agente 2: Preparar Polling').first().json.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        2520,
+        120
+      ],
+      "id": "node-chat-tp5-a2-status",
+      "name": "Agente 2: Consultar GET /status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente2-apikey-tp5",
+          "name": "Agente 2 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const anterior = $('Agente 2: Preparar Polling').first().json;\nconst tentativaAtual = ($('Wait (Polling Agente 2)').first().json.tentativa_atual || 0) + 1;\nreturn [{\n  json: {\n    ...$json,\n    base_url: anterior.base_url,\n    intervalo_segundos: anterior.intervalo_segundos,\n    max_tentativas: anterior.max_tentativas,\n    http_timeout_ms: anterior.http_timeout_ms,\n    tentativa_atual: tentativaAtual\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        120
+      ],
+      "id": "node-chat-tp5-a2-consolidate",
+      "name": "Agente 2: Consolidar Polling"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-a2-done",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2960,
+        120
+      ],
+      "id": "node-chat-tp5-a2-if-done",
+      "name": "Agente 2 Concluído?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-chat-a2-err",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "cond-chat-a2-timeout",
+              "leftValue": "={{ $json.tentativa_atual }}",
+              "rightValue": "={{ $json.max_tentativas }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2960,
+        280
+      ],
+      "id": "node-chat-tp5-a2-if-err",
+      "name": "Agente 2 Falhou ou Timeout?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ '[FALHA_ORQUESTRADOR_CHAT] Agente retornou erro ou excedeu tentativas (' + ($json.tentativa_atual || '?') + '/' + ($json.max_tentativas || '?') + '): ' + ($json.error || $json.status || 'erro desconhecido') }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        360
+      ],
+      "id": "node-chat-tp5-stop-error",
+      "name": "Propagar Falha para Error Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ext = ($('Agente 1 Concluído?').first().json.data) || {};\nconst aud = ($json.data) || {};\nconst fin = ext.financeiro || {};\nconst vig = ext.vigencia || {};\nconst pen = ext.penalidades || {};\nconst forn = ext.fornecedor_homologado || null;\n\nconst fmtBrl = (v) => (typeof v === 'number')\n  ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })\n  : String(v || 'N/A');\n\nconst itens = Array.isArray(aud.itens_auditados) ? aud.itens_auditados : [];\nconst recs = Array.isArray(aud.recomendacoes_mitigacao) ? aud.recomendacoes_mitigacao : [];\n\nlet decisao = 'APROVADO_DIRETORIA';\nif (aud.nivel_risco_geral === 'ALTO' || aud.nivel_risco_geral === 'CRITICO' || (aud.itens_nao_conformes || 0) > 0) {\n  decisao = 'BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA';\n} else if (aud.nivel_risco_geral === 'BAIXO') {\n  decisao = 'APROVADO_SUMARIAMENTE';\n}\n\nconst linhas = [\n  `### Dossiê Completo da Minuta (Agente 1 → Agente 2)`,\n  `**Instrumento:** ${ext.titulo || 'Contrato Analisado'}`,\n  `**Partes:** ${(ext.contratante && ext.contratante.nome) || '?'} (${(ext.contratante && ext.contratante.cnpj_cpf) || '?'}) × ${(ext.contratada && ext.contratada.nome) || '?'} (${(ext.contratada && ext.contratada.cnpj_cpf) || '?'})`,\n  `**Financeiro:** ${fmtBrl(fin.valor_total_brl)} (${fin.cronograma_resumo || `${fin.parcelas_quantidade || '?'} parcelas`})`,\n  `**Vigência:** ${vig.data_inicio_iso || '?'} a ${vig.data_fim_calculada_iso || '?'} (${vig.vigencia_meses || '?'} meses / ${vig.dias_corridos_totais || '?'} dias corridos | Aviso prévio: ${vig.aviso_previo_dias ?? '?'} dias)`,\n  `**Multa Rescisória:** ${pen.percentual_multa_rescisoria ?? '?'}% (${pen.base_calculo || 'saldo remanescente'})`,\n  forn\n    ? `**Cadastro Estruturado (SQLite):** ${forn.razao_social || forn.cnpj} — Situação **${forn.situacao_cadastral}**, Score **${forn.score_compliance}**, Alçada **${fmtBrl(forn.limite_alcada_brl)}**, Risco **${forn.categoria_risco}**`\n    : `**Cadastro Estruturado (SQLite):** Fornecedor não encontrado na base homologada.`,\n  ``,\n  `### Auditoria de Conformidade (POL-COMPLIANCE-2026-V2)`,\n  `- **Score:** **${aud.score_conformidade}/100** | **Risco Geral:** **${aud.nivel_risco_geral}** | **Decisão:** **${decisao}**`,\n  `- **Regras Auditadas:** ${aud.total_regras_auditadas} (${aud.itens_conformes} conformes, ${aud.itens_alerta} alertas, ${aud.itens_nao_conformes} não conformes)`,\n  ...itens.map((it) => `  - **[${it.status} | ${it.nivel_risco}] ${it.regra}:** ${it.descricao_analise}`),\n  ...(recs.length ? [``, `**Recomendações:**`, ...recs.map((r) => `- ${r}`)] : [])\n];\n\nreturn [{ json: { output: linhas.join('\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3220,
+        120
+      ],
+      "id": "node-chat-tp5-format-dossie",
+      "name": "Formatar Dossie para o Chat"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.config.agent1_base_url }}/fornecedores",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500,
+      "position": [
+        520,
+        520
+      ],
+      "id": "node-chat-tp5-get-forn",
+      "name": "Agente 1: Consultar Dados Estruturados (SQLite)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Classificar Mensagem do Chat').first().json.config.agent1_base_url }}/documentos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Classificar Mensagem do Chat').first().json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500,
+      "position": [
+        780,
+        520
+      ],
+      "id": "node-chat-tp5-get-docs",
+      "name": "Agente 1: Consultar Dados Nao Estruturados (Contratos + RAG)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente1-apikey-tp5",
+          "name": "Agente 1 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Classificar Mensagem do Chat').first().json.config.agent2_base_url }}/politica",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": "={{ $('Classificar Mensagem do Chat').first().json.config.http_timeout_ms }}"
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500,
+      "position": [
+        1040,
+        520
+      ],
+      "id": "node-chat-tp5-get-pol",
+      "name": "Agente 2: Consultar Politica de Compliance",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-agente2-apikey-tp5",
+          "name": "Agente 2 API Key (TP5)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const entrada = $('Classificar Mensagem do Chat').first().json;\nconst dadosForn = $('Agente 1: Consultar Dados Estruturados (SQLite)').first().json || {};\nconst dadosDocs = $('Agente 1: Consultar Dados Nao Estruturados (Contratos + RAG)').first().json || {};\nconst dadosPol = $json || {};\n\nreturn [{\n  json: {\n    pergunta: entrada.chatInput,\n    anexo_enviado: entrada.anexo_enviado || null,\n    dados_estruturados: dadosForn,\n    dados_nao_estruturados: dadosDocs,\n    politica_compliance: dadosPol\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        520
+      ],
+      "id": "node-chat-tp5-build-ctx",
+      "name": "Montar Contexto Multi-Agente"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Pergunta do usuário:\n{{ $json.pergunta }}\n{{ $json.anexo_enviado ? '\\nARQUIVO ANEXADO PELO USUÁRIO (' + $json.anexo_enviado.arquivo + '):\\n' + $json.anexo_enviado.conteudo + '\\n' : '' }}\nContexto real recuperado dos microsserviços:\n\n1) DADOS ESTRUTURADOS (Agente 1 - SQLite cadastro_fornecedores):\n{{ JSON.stringify($json.dados_estruturados, null, 2) }}\n\n2) DADOS NÃO ESTRUTURADOS (Agente 1 - contratos em texto livre e precedentes RAG):\n{{ JSON.stringify($json.dados_nao_estruturados, null, 2) }}\n\n3) POLÍTICA DE COMPLIANCE (Agente 2 - POL-COMPLIANCE-2026-V2):\n{{ JSON.stringify($json.politica_compliance, null, 2) }}",
+        "options": {
+          "systemMessage": "Você é o Consultor Multi-Agente de Análise de Contratos. Responda em português de forma clara, direta e fiel exclusivamente aos dados fornecidos no contexto (nunca invente valores, CNPJs ou cláusulas).\n\nRegras obrigatórias:\n1. Se houver um `ARQUIVO ANEXADO PELO USUÁRIO`, utilize-o como fonte primária não estruturada da consulta, cruzando CNPJs/razões sociais com `cadastro_fornecedores` e avaliando regras com a ferramenta `auditar_parametros_contratuais`.\n2. Se a pergunta envolver dados cadastrais (CNPJ, razão social, situação, score de compliance, limite de alçada ou categoria de risco), cite explicitamente a fonte estruturada: `cadastro_fornecedores (SQLite / Agente 1)`.\n3. Se a pergunta envolver minutas em texto livre, valores, parcelas, vigências, multas de exemplo, aditivos históricos ou jurisprudência STJ, cite explicitamente a fonte não estruturada (`agent1/contrato_exemplo.txt`, `agent1/contrato_exemplo_2.txt`, `rag_documentos` ou o nome do arquivo anexado).\n4. Se a pergunta envolver simulação ou verificação de regras/alçadas/multas, utilize também a ferramenta `auditar_parametros_contratuais` segundo a política `POL-COMPLIANCE-2026-V2` do Agente 2.\n5. Quando o dado pedido não existir na base, informe claramente quais registros e documentos estão disponíveis."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "onError": "continueErrorOutput",
+      "position": [
+        1580,
+        520
+      ],
+      "id": "node-chat-tp5-ai-agent",
+      "name": "AI Agent Consultor Multi-Agente"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-lightning:free' }}",
+          "mode": "id"
+        },
+        "options": {
+          "baseURL": "={{ $env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1' }}",
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1480,
+        740
+      ],
+      "id": "node-chat-tp5-llm",
+      "name": "LLM Chat Model (OpenRouter)",
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-openrouter-tp4",
+          "name": "OpenRouter API (TP4)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "auditar_parametros_contratuais",
+        "description": "Audita parâmetros hipotéticos de contrato (JSON ou texto com valor_total_brl, vigencia_meses, aviso_previo_dias, percentual_multa, situacao_fornecedor, score_compliance_fornecedor, limite_alcada_fornecedor_brl) contra a política POL-COMPLIANCE-2026-V2 do Agente 2.",
+        "language": "javaScript",
+        "jsCode": "let p = {};\ntry {\n  p = typeof query === 'string' && query.trim().startsWith('{') ? JSON.parse(query) : {};\n} catch (e) {\n  p = {};\n}\nconst txt = typeof query === 'string' ? query : JSON.stringify(query || {});\nconst num = (re, def) => {\n  const m = txt.match(re);\n  if (!m) return def;\n  return Number(String(m[1]).replace(/\\./g, '').replace(',', '.')) || def;\n};\nconst valor = Number(p.valor_total_brl ?? num(/valor[^0-9]*([0-9.,]+)/i, 50000));\nconst vig = Number(p.vigencia_meses ?? num(/(\\d+)\\s*mes/i, 12));\nconst aviso = Number(p.aviso_previo_dias ?? num(/aviso[^0-9]*(\\d+)/i, 30));\nconst multa = Number(p.percentual_multa ?? num(/multa[^0-9]*([0-9.,]+)/i, 10));\nconst sit = String(p.situacao_fornecedor || (/suspens/i.test(txt) ? 'SUSPENSA' : 'ATIVA')).toUpperCase();\nconst scoreForn = Number(p.score_compliance_fornecedor ?? 90);\n\nconst achados = [];\nif (multa > 20) achados.push({ regra: 'Teto de Multa Rescisória', status: 'NAO_CONFORME', risco: 'ALTO', detalhe: `Multa ${multa}% acima do teto crítico de 20%.` });\nelse if (multa > 10) achados.push({ regra: 'Teto de Multa Rescisória', status: 'ALERTA', risco: 'MEDIO', detalhe: `Multa ${multa}% acima do teto recomendado de 10%.` });\nelse achados.push({ regra: 'Teto de Multa Rescisória', status: 'CONFORME', risco: 'BAIXO', detalhe: `Multa ${multa}% dentro do teto de 10%.` });\n\nif (valor > 100000) achados.push({ regra: 'Alçada Financeira Gerencial', status: 'ALERTA', risco: 'ALTO', detalhe: `Valor R$ ${valor.toLocaleString('pt-BR')} exige aprovação da Diretoria (> R$ 100.000,00).` });\nelse achados.push({ regra: 'Alçada Financeira Gerencial', status: 'CONFORME', risco: 'BAIXO', detalhe: `Valor R$ ${valor.toLocaleString('pt-BR')} dentro da alçada gerencial.` });\n\nif (vig > 24) achados.push({ regra: 'Vigência Máxima Sem Renovação', status: 'ALERTA', risco: 'MEDIO', detalhe: `Vigência de ${vig} meses supera limite padrão de 24 meses.` });\nelse achados.push({ regra: 'Vigência Máxima Sem Renovação', status: 'CONFORME', risco: 'BAIXO', detalhe: `Vigência de ${vig} meses regular.` });\n\nif (aviso < 30) achados.push({ regra: 'Prazo Mínimo de Aviso Prévio', status: 'NAO_CONFORME', risco: 'MEDIO', detalhe: `Aviso prévio ${aviso} dias abaixo do mínimo de 30 dias.` });\nelse achados.push({ regra: 'Prazo Mínimo de Aviso Prévio', status: 'CONFORME', risco: 'BAIXO', detalhe: `Aviso prévio ${aviso} dias regular.` });\n\nif (sit !== 'ATIVA' || scoreForn < 75) achados.push({ regra: 'Regularidade do Fornecedor', status: 'NAO_CONFORME', risco: 'CRITICO', detalhe: `Situação ${sit}, score ${scoreForn}.` });\nelse achados.push({ regra: 'Regularidade do Fornecedor', status: 'CONFORME', risco: 'BAIXO', detalhe: `Fornecedor ATIVO, score ${scoreForn}.` });\n\nreturn JSON.stringify({ politica: 'POL-COMPLIANCE-2026-V2', achados });"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        1720,
+        740
+      ],
+      "id": "node-chat-tp5-tool",
+      "name": "Tool: Auditar Parametros Contratuais"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fallback determinístico do Chatbot Web caso o provedor LLM falhe ou atinja cota (429)\nconst ctx = $('Montar Contexto Multi-Agente').first().json;\nconst q = String(ctx.pergunta || '');\nconst ql = q.toLowerCase();\nconst qlLimpo = ql.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n\nconst fornecedores = (ctx.dados_estruturados && ctx.dados_estruturados.fornecedores) || [];\nconst contratosBase = (ctx.dados_nao_estruturados && ctx.dados_nao_estruturados.contratos_nao_estruturados) || [];\nconst contratos = ctx.anexo_enviado ? [{ arquivo: ctx.anexo_enviado.arquivo, conteudo: ctx.anexo_enviado.conteudo }, ...contratosBase] : contratosBase;\nconst ragDocs = (ctx.dados_nao_estruturados && ctx.dados_nao_estruturados.precedentes_rag) || [];\nconst pol = (ctx.politica_compliance && ctx.politica_compliance.politica) || {};\n\nconst fmtBrl = (v) => (typeof v === 'number')\n  ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })\n  : String(v || 'N/A');\n\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n\nconst fornCitados = fornecedores.filter((f) => {\n  const cnpjDig = String(f.cnpj || '').replace(/\\D/g, '');\n  const qDig = q.replace(/\\D/g, '');\n  const tokens = [f.razao_social, f.nome_fantasia].map(norm).join(' ');\n  return (cnpjDig && qDig.includes(cnpjDig)) ||\n    (tokens.includes('alfa') && qlLimpo.includes('alfa')) ||\n    (tokens.includes('techsolutions') && qlLimpo.includes('techsolutions')) ||\n    (tokens.includes('cloudcorp') && qlLimpo.includes('cloudcorp')) ||\n    (tokens.includes('fraudetech') && qlLimpo.includes('fraudetech'));\n});\n\nconst querFornecedoresGeral = /(fornecedor|cadastro|cnpj|alcada|alçada|score|situacao|situação|suspens|estruturad)/i.test(q);\nconst querContratos = /(contrato|minuta|exemplo|parcela|valor|prazo|vigencia|vigência|multa|nao estruturad|não estruturad|clausula|cláusula)/i.test(q);\nconst querRag = /(precedente|aditivo|rag|stj|jurisprudencia|jurisprudência|diretriz|politica|política|art\\.\\s*413|413)/i.test(q);\n\nconst mValor = q.match(/r\\$\\s*([0-9.,]+)|([0-9]{2,}[.,][0-9]{2})/i);\nconst mMulta = q.match(/([0-9]+(?:[.,][0-9]+)?)\\s*%/i);\nconst mMeses = q.match(/(\\d+)\\s*mes/i);\nconst mAviso = q.match(/aviso[^0-9]*(\\d+)|(\\d+)\\s*dias/i);\nconst ehSimulacao = /(se um contrato|simule|aprovaria|seria aprovado|hipotet|tiver valor)/i.test(qlLimpo) && Boolean(mValor || mMulta);\n\nconst blocos = [];\n\nif (ehSimulacao) {\n  const val = mValor ? Number(String(mValor[1] || mValor[2]).replace(/\\./g, '').replace(',', '.')) : 50000;\n  const multa = mMulta ? Number(String(mMulta[1]).replace(',', '.')) : 10;\n  const meses = mMeses ? Number(mMeses[1]) : 12;\n  const aviso = mAviso ? Number(mAviso[1] || mAviso[2]) : 30;\n  const ach = [];\n  ach.push(multa > 20 ? '- **[NAO_CONFORME | ALTO]** Multa de ' + multa + '% excede teto crítico de 20% (Art. 413 CC).' : (multa > 10 ? '- **[ALERTA | MEDIO]** Multa de ' + multa + '% excede teto recomendado de 10%.' : '- **[CONFORME | BAIXO]** Multa de ' + multa + '% dentro do limite de 10%.'));\n  ach.push(val > 100000 ? '- **[ALERTA | ALTO]** Valor ' + fmtBrl(val) + ' supera alçada gerencial de R$ 100.000,00 (exige Diretoria).' : '- **[CONFORME | BAIXO]** Valor ' + fmtBrl(val) + ' dentro da alçada gerencial.');\n  ach.push(meses > 24 ? '- **[ALERTA | MEDIO]** Vigência de ' + meses + ' meses excede 24 meses.' : '- **[CONFORME | BAIXO]** Vigência de ' + meses + ' meses dentro de 24 meses.');\n  ach.push(aviso < 30 ? '- **[NAO_CONFORME | MEDIO]** Aviso prévio de ' + aviso + ' dias inferior a 30 dias.' : '- **[CONFORME | BAIXO]** Aviso prévio de ' + aviso + ' dias regular.');\n  blocos.push('### Avaliação de Compliance (Agente 2 — ' + (pol.politica_codigo || 'POL-COMPLIANCE-2026-V2') + ')');\n  blocos.push(...ach);\n}\n\nconst listaForn = fornCitados.length > 0 ? fornCitados : (querFornecedoresGeral ? fornecedores : []);\nif (listaForn.length > 0) {\n  blocos.push('### Dados Estruturados — Tabela `cadastro_fornecedores` (SQLite / Agente 1)');\n  for (const f of listaForn) {\n    blocos.push('- **' + f.razao_social + '** (CNPJ: `' + f.cnpj + '`) | Situação: **' + f.situacao_cadastral + '** | Score: **' + f.score_compliance + '** | Limite de Alçada: **' + fmtBrl(f.limite_alcada_brl) + '** | Risco: **' + f.categoria_risco + '** — *' + f.restricoes_juridicas + '*');\n  }\n}\n\nif (querContratos || fornCitados.length > 0 || ctx.anexo_enviado) {\n  const matchedContratos = contratos.filter((c) => {\n    if (ctx.anexo_enviado && c.arquivo === ctx.anexo_enviado.arquivo) return true;\n    const ct = norm(c.conteudo);\n    if (fornCitados.some((f) => ct.includes(norm(f.razao_social.split(' ')[0])))) return true;\n    if (qlLimpo.includes('exemplo 2') || qlLimpo.includes('contrato 2') || qlLimpo.includes('cloudcorp')) return c.arquivo.includes('contrato_exemplo_2');\n    if (qlLimpo.includes('exemplo 1') || qlLimpo.includes('contrato 1') || qlLimpo.includes('alfa')) return c.arquivo.endsWith('contrato_exemplo.txt');\n    return querContratos;\n  });\n  if (matchedContratos.length > 0) {\n    blocos.push('');\n    blocos.push('### Dados Não Estruturados — Minutas em Texto Livre (Agente 1)');\n    for (const c of matchedContratos) {\n      const txt = c.conteudo;\n      const linhaValor = (txt.match(/^.*R\\$.*$/m) || [''])[0].trim();\n      const linhaVig = (txt.match(/^.*(?:vigorar[aá]|vig[eê]ncia).*$/im) || [''])[0].trim();\n      const linhaMulta = (txt.match(/^.*multa.*$/im) || [''])[0].trim();\n      blocos.push('- **Arquivo `' + c.arquivo + '`:**');\n      if (linhaValor) blocos.push('  - *Financeiro:* ' + linhaValor);\n      if (linhaVig) blocos.push('  - *Vigência:* ' + linhaVig);\n      if (linhaMulta) blocos.push('  - *Rescisão/Multa:* ' + linhaMulta);\n    }\n  }\n}\n\nif (querRag || blocos.length === 0) {\n  const especificos = ragDocs.filter((d) => {\n    const dt = norm(d.titulo + ' ' + d.conteudo);\n    return (qlLimpo.includes('stj') && dt.includes('stj')) ||\n      (qlLimpo.includes('aditivo') && dt.includes('aditivo')) ||\n      (qlLimpo.includes('alfa') && dt.includes('alfa'));\n  });\n  const matchedRag = especificos.length > 0 ? especificos : ragDocs;\n  if (matchedRag.length > 0) {\n    blocos.push('');\n    blocos.push('### Precedentes e Regras Não Estruturadas — Tabela `rag_documentos` (Agente 1)');\n    for (const d of matchedRag) {\n      blocos.push('- **' + d.titulo + '** (`' + d.categoria + '`): ' + d.conteudo);\n    }\n  }\n}\n\nif (!ehSimulacao && (querRag || qlLimpo.includes('politica') || qlLimpo.includes('regra') || qlLimpo.includes('limite') || blocos.length === 0)) {\n  blocos.push('');\n  blocos.push('### Regras Corporativas Vigentes — Agente 2 (`' + (pol.politica_codigo || 'POL-COMPLIANCE-2026-V2') + '`)');\n  blocos.push('- Teto multa recomendada: **' + pol.teto_multa_rescisoria_percentual + '%** | Teto crítico: **' + pol.teto_multa_critico_percentual + '%** | Alçada gerencial: **' + fmtBrl(pol.teto_alcada_gerencia_brl) + '** | Aviso prévio mínimo: **' + pol.aviso_previo_minimo_dias + ' dias** | Vigência máx.: **' + pol.vigencia_maxima_sem_renovacao_meses + ' meses** | Score mínimo fornecedor: **' + pol.score_compliance_minimo_fornecedor + '**');\n}\n\nreturn [{ json: { output: blocos.join('\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        620
+      ],
+      "id": "node-chat-tp5-fallback",
+      "name": "Fallback Deterministico do Chat"
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = String($json.output || $json.text || $json.response || '').trim();\nreturn [{\n  json: {\n    output: texto || 'Não foi possível gerar resposta para a consulta informada.'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        520
+      ],
+      "id": "node-chat-tp5-format-out",
+      "name": "Formatar Resposta Chat"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chatbot Web (When chat message received)": {
+      "main": [
+        [
+          {
+            "node": "Possui Arquivo Anexado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Possui Arquivo Anexado?": {
+      "main": [
+        [
+          {
+            "node": "Anexo e PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classificar Mensagem do Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anexo e PDF?": {
+      "main": [
+        [
+          {
+            "node": "Extrair Texto do PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extrair Texto do Arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Texto do PDF": {
+      "main": [
+        [
+          {
+            "node": "Classificar Mensagem do Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Texto do Arquivo": {
+      "main": [
+        [
+          {
+            "node": "Classificar Mensagem do Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Mensagem do Chat": {
+      "main": [
+        [
+          {
+            "node": "E Minuta Contratual Completa?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E Minuta Contratual Completa?": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Submeter POST /run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente 1: Consultar Dados Estruturados (SQLite)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Submeter POST /run": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Preparar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Preparar Polling": {
+      "main": [
+        [
+          {
+            "node": "Wait (Polling Agente 1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Polling Agente 1)": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Consultar GET /status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consultar GET /status": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Consolidar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consolidar Polling": {
+      "main": [
+        [
+          {
+            "node": "Agente 1 Concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1 Concluído?": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Submeter POST /run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente 1 Falhou ou Timeout?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1 Falhou ou Timeout?": {
+      "main": [
+        [
+          {
+            "node": "Propagar Falha para Error Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait (Polling Agente 1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Submeter POST /run": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Preparar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Preparar Polling": {
+      "main": [
+        [
+          {
+            "node": "Wait (Polling Agente 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Polling Agente 2)": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Consultar GET /status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Consultar GET /status": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Consolidar Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Consolidar Polling": {
+      "main": [
+        [
+          {
+            "node": "Agente 2 Concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2 Concluído?": {
+      "main": [
+        [
+          {
+            "node": "Formatar Dossie para o Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente 2 Falhou ou Timeout?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2 Falhou ou Timeout?": {
+      "main": [
+        [
+          {
+            "node": "Propagar Falha para Error Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait (Polling Agente 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consultar Dados Estruturados (SQLite)": {
+      "main": [
+        [
+          {
+            "node": "Agente 1: Consultar Dados Nao Estruturados (Contratos + RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 1: Consultar Dados Nao Estruturados (Contratos + RAG)": {
+      "main": [
+        [
+          {
+            "node": "Agente 2: Consultar Politica de Compliance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente 2: Consultar Politica de Compliance": {
+      "main": [
+        [
+          {
+            "node": "Montar Contexto Multi-Agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Contexto Multi-Agente": {
+      "main": [
+        [
+          {
+            "node": "AI Agent Consultor Multi-Agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Chat Model (OpenRouter)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent Consultor Multi-Agente",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Auditar Parametros Contratuais": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent Consultor Multi-Agente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent Consultor Multi-Agente": {
+      "main": [
+        [
+          {
+            "node": "Formatar Resposta Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback Deterministico do Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Deterministico do Chat": {
+      "main": [
+        [
+          {
+            "node": "Formatar Resposta Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "wfErrTp5Contratos01",
+    "saveExecutionProgress": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "tp5-chat-web-0001-0000-000000000001",
+  "meta": {
+    "instanceId": "pb-agentes-ia-tp5-chatbot"
+  },
+  "tags": [
+    {
+      "name": "TP5"
+    },
+    {
+      "name": "ChatbotWeb"
+    }
+  ]
+}

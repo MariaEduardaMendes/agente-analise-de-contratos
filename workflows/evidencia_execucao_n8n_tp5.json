@@ -1,5 +1,5 @@
 {
-  "gerado_em_utc": "2026-11-21T22:44:26.178608+00:00",
+  "gerado_em_utc": "2026-12-06T22:45:48.273241+00:00",
   "origem_evidencia": "Execucoes reais nativas capturadas diretamente do motor n8n v2.47.7 (database.sqlite + webhook HTTP)",
   "workflows_ativos": [
     {
@@ -43,13 +43,13 @@
   ],
   "execucoes_registradas_n8n": [
     {
-      "executionId": 29,
+      "executionId": 500,
       "workflowId": "wfOrqTp5Contratos01",
       "workflowName": "TP5 - Orquestrador Multi-Agentes Producao",
       "status": "success",
       "mode": "webhook",
-      "startedAt": "2026-11-21 22:43:58.078",
-      "stoppedAt": "2026-11-21 22:44:08.211",
+      "startedAt": "2026-12-06 22:43:38.250",
+      "stoppedAt": "2026-12-06 22:44:19.890",
       "nos_executados": [
         "Webhook Producao (POST /tp5-analise-contrato)",
         "Carregar Configuracao e Validar Entrada",
@@ -59,6 +59,7 @@
         "Agente 1: Consultar GET /status",
         "Agente 1: Consolidar Polling",
         "Agente 1 Concluído?",
+        "Agente 1 Falhou ou Timeout?",
         "Roteador: Dados Válidos para Auditoria?",
         "Agente 2: Submeter POST /run",
         "Agente 2: Preparar Polling",
@@ -72,8 +73,8 @@
         "Merge Agente 1 e Agente 2",
         "Consolidar Dossiê Contratual Final",
         "LLM Chat Model (OpenRouter)",
+        "Tool: Políticas de Governança",
         "AI Agent de Governança Estratégica",
-        "Fallback Determinístico de Governança",
         "Dossiê Executivo Homologado",
         "Responder Webhook Producao"
       ],
@@ -81,9 +82,9 @@
       "ultimo_output_json": {
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
         "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-        "n8n_execution_id": "29",
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
-        "motivo_fallback_llm": "429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
+        "n8n_execution_id": "500",
+        "modo_governanca": "llm_ai_agent_n8n",
+        "motivo_fallback_llm": null,
         "dossie_tecnico": {
           "metadata_pipeline": {
             "contrato_id": "CTR-REG-01",
@@ -91,19 +92,19 @@
             "app_env": "production",
             "env_acessivel": true,
             "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-            "execution_id": "29",
-            "timestamp_conclusao": "2026-11-21T22:44:02.233Z",
+            "execution_id": "500",
+            "timestamp_conclusao": "2026-12-06T22:44:06.713Z",
             "agente_extracao": {
-              "task_id": "9ba13e03-65ce-4fd0-8324-ca4d2b0ef26c",
+              "task_id": "0018db8d-af78-4856-b83b-5c84f69c9f5c",
               "status": "done",
-              "tentativas_polling": 1,
-              "tempo_execucao_s": 0.73
+              "tentativas_polling": 10,
+              "tempo_execucao_s": 10.92
             },
             "agente_auditoria": {
-              "task_id": "392595d9-ba07-4ccf-9ed7-b87718ec3132",
+              "task_id": "792a7ce1-21a3-44f5-aa49-19a05350ac61",
               "status": "done",
-              "tentativas_polling": 2,
-              "tempo_execucao_s": 2.09
+              "tentativas_polling": 15,
+              "tempo_execucao_s": 16.57
             }
           },
           "contrato": {
@@ -129,7 +130,7 @@
               "periodicidade": "mensal",
               "soma_consistente": true,
               "discrepancia_centavos": 0,
-              "cronograma_resumo": "12 parcelas de R$ 10.000,00 (mensal)"
+              "cronograma_resumo": "12x R$ 10.000,00 (mensal)"
             },
             "vigencia": {
               "data_inicio_iso": "2026-01-15",
@@ -141,8 +142,8 @@
             },
             "penalidades": {
               "percentual_multa_rescisoria": 20,
-              "base_calculo": "valor remanescente do contrato",
-              "gatilho_aplicacao": "rescisao_imotivada"
+              "base_calculo": "saldo remanescente",
+              "gatilho_aplicacao": "multa rescisória sobre saldo remanescente"
             },
             "fornecedor_homologado": {
               "cnpj": "98.765.432/0001-10",
@@ -209,22 +210,102 @@
               "Adequar Teto de Multa Rescisória: Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).",
               "Adequar Alçada de Aprovação Financeira: Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva."
             ],
-            "parecer_executivo_markdown": "# Parecer de Conformidade e Risco Contratual\n**Instrumento:** CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL  \n**Data de Referência:** 2026-11-21  \n**Política Aplicada:** POL-COMPLIANCE-2026-V2  \n**Score de Compliance:** 86.67 / 100.0  \n**Classificação de Risco:** ALTO  \n\n## Sumário Executivo\n- Regras Auditadas: 6\n- Conformes: 4\n- Alerta: 2\n- Não Conformes: 0\n\n## Detalhamento das Regras Auditadas\n- **Vigência Máxima Sem Renovação** (CONFORME | Risco: BAIXO): Vigência de 12 meses está dentro do limite padrão de até 24 meses.\n- **Teto de Multa Rescisória** (ALERTA | Risco: MEDIO): Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).\n- **Alçada de Aprovação Financeira** (ALERTA | Risco: ALTO): Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.\n- **Limite de Alçada Homologado do Fornecedor** (CONFORME | Risco: BAIXO): Valor global (R$ 120.000,00) compatível com o limite homologado do fornecedor (R$ 150.000,00).\n- **Prazo Mínimo de Aviso Prévio** (CONFORME | Risco: BAIXO): Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.\n- **Regularidade Cadastral do Fornecedor** (CONFORME | Risco: BAIXO): Fornecedor homologado ativo com score de compliance de 88.5/100.\n\n## Principais Recomendações\n- Adequar Teto de Multa Rescisória: Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).\n- Adequar Alçada de Aprovação Financeira: Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva."
+            "parecer_executivo_markdown": "# Parecer de Conformidade e Risco Contratual\n**Instrumento:** CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL  \n**Data de Referência:** 2026-12-06  \n**Política Aplicada:** POL-COMPLIANCE-2026-V2  \n**Score de Compliance:** 86.67 / 100.0  \n**Classificação de Risco:** ALTO  \n\n## Sumário Executivo\n- Regras Auditadas: 6\n- Conformes: 4\n- Alerta: 2\n- Não Conformes: 0\n\n## Detalhamento das Regras Auditadas\n- **Vigência Máxima Sem Renovação** (CONFORME | Risco: BAIXO): Vigência de 12 meses está dentro do limite padrão de até 24 meses.\n- **Teto de Multa Rescisória** (ALERTA | Risco: MEDIO): Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).\n- **Alçada de Aprovação Financeira** (ALERTA | Risco: ALTO): Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.\n- **Limite de Alçada Homologado do Fornecedor** (CONFORME | Risco: BAIXO): Valor global (R$ 120.000,00) compatível com o limite homologado do fornecedor (R$ 150.000,00).\n- **Prazo Mínimo de Aviso Prévio** (CONFORME | Risco: BAIXO): Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.\n- **Regularidade Cadastral do Fornecedor** (CONFORME | Risco: BAIXO): Fornecedor homologado ativo com score de compliance de 88.5/100.\n\n## Principais Recomendações\n- Adequar Teto de Multa Rescisória: Multa rescisória fixada em 20.0%, superando a diretriz recomendada de até 10.0% sobre o saldo remanescente (faixa de tolerância crítica até 20.0%).\n- Adequar Alçada de Aprovação Financeira: Valor global do contrato (R$ 120.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva."
           },
           "decisao_governanca": "BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA"
         },
-        "deliberacao_executiva_ia": "Deliberacao Executiva (Fallback Deterministico - POL-COMPLIANCE-2026-V2):\n- Instrumento: CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL | Valor Global: R$ 120000\n- Score de Conformidade: 86.67/100 | Nivel de Risco: ALTO\n- Regras: 6 (4 conformes, 2 alertas, 0 nao conformes)\n- Decisao de Governanca: BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA\n- Motivo do Fallback LLM: 429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
-        "homologado_em": "2026-11-21T22:44:08.014Z"
+        "deliberacao_executiva_ia": "**1. Sumário do Negócio**  \n- **Instrumento:** CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO DE INTELIGÊNCIA ARTIFICIAL (CTR‑REG‑01)  \n- **Partes:**  \n  - **Contratante:** TechSolutions Ltda. (CNPJ 12.345.678/0001‑90)  \n  - **Contratada:** Alfa Consultoria em IA S.A. (CNPJ 98.765.432/0001‑10)  \n- **Objeto:** Desenvolvimento e sustentação de agentes autônomos de IA.  \n- **Valor Total:** R$ 120.000,00 (12 parcelas mensais de R$ 10.000,00).  \n- **Vigência:** 12 meses (01/01/2026 a 31/01/2027).  \n- **Aviso prévio:** 30 dias.  \n- **Multa rescisória:** 20 % sobre o saldo remanescente (gatilho: rescisão unilateral).  \n- **Fornecedor homologado:** Situação cadastral ATIVA, score 88,5/100, limite de alçada homologado R$ 150.000,00.  \n\n**2. Avaliação de Risco e Multas**  \n\n| Item | Status (auditoria) | Risco | Observação |\n|------|-------------------|-------|------------|\n| **Vigência Máxima Sem Renovação** | CONFORME | Baixo | 12 meses ≤ limite padrão de 24 meses (POL‑COMPLIANCE‑2026‑V2). |\n| **Teto de Multa Rescisória** | ALERTA | Médio | Multa fixada em **20 %**, que corresponde ao limite **crítico** da política (recomendado ≤ 10 %; crítico ≤ 20 %). |\n| **Alçada de Aprovação Financeira** | ALERTA | Alto | Valor global (R$ 120 k) **excede a alçada gerencial** (R$ 100 k), exigindo ratificação da Diretoria Executiva (Manual de Alçadas – Nível 1). |\n| **Limite de Alçada Homologado do Fornecedor** | CONFORME | Baixo | R$ 120 k ≤ limite homologado do fornecedor (R$ 150 k). |\n| **Prazo Mínimo de Aviso Prévio** | CONFORME | Baixo | 30 dias atende ao requisito de segurança. |\n| **Regularidade Cadastral do Fornecedor** | CONFORME | Baixo | Fornecedor ativo, score 88,5 ≥ 75 (score mínimo de homologação). |\n\n- **Score de Conformidade geral:** 86,67 / 100.  \n- **Classificação de risco geral:** **ALTO** (impulsionado pelos dois itens em alerta).  \n\n**3. Decisão Final**  \n> **Alçada da Diretoria Executiva** – O contrato **não pode ser aprovado apenas pela gerência**. É obrigatória a ratificação formal da Diretoria Executiva, em razão de:  \n> - Excedente de valor acima da alçada gerencial (R$ 120 k > R$ 100 k).  \n> - Multa rescisória situada no limite crítico (20 %), que requer revisão/ajuste para ficar dentro da faixa recomendada (≤ 10 %).  \n\n**4. Próximos Passos Operacionais**  \n\n1. **Solicitar ratificação da Diretoria Executiva** – encaminhar o dossiê completo à Presidência/ Diretoria Financeira para aprovação formal do contrato e da cláusula de multa.  \n2. **Revisar a cláusula de multa rescisória** – propor a redução do percentual de 20 % para, no máximo, 10 % (ou um valor intermediário que agrade as partes), com elaboração de aditivo contratual.  \n3. **Atualizar o cadastro de alçadas** – registrar a nova aprovação da Diretoria e ajustar, se necessário, o limite de alçada delegado ao gerente responsável.  \n4. **Comunicar ao fornecedor** – informar Alfa Consultoria em IA S.A. sobre a necessidade de ajuste da multa e obter concordância formal antes da assinatura do aditivo.  \n5. **Publicar o parecer de conformidade** – arquivar este documento no sistema de governança (POL‑COMPLIANCE‑2026‑V2) e registrar as mitigações adotadas.  \n6. **Monitorar compliance** – durante a vigência, verificar o cumprimento dos prazos de aviso prévio e eventuais renovações, mantendo o score de compliance acima do mínimo (75).  \n\n*Deliberação executiva proferida em 06/12/2026, com base na política POL‑COMPLIANCE‑2026‑V2 e nos resultados da auditoria consolidada.*",
+        "homologado_em": "2026-12-06T22:44:19.830Z"
       }
     },
     {
-      "executionId": 30,
+      "executionId": 501,
+      "workflowId": "Q6kHogTpcfLm5xBN",
+      "workflowName": "NimbusOps - Ex01 - Captação e Unificação de Eventos",
+      "status": "success",
+      "mode": "trigger",
+      "startedAt": "2026-12-06 22:43:39.560",
+      "stoppedAt": "2026-12-06 22:43:39.874",
+      "nos_executados": [
+        "[Entrada] Schedule Trigger - Polling Tickets",
+        "[Entrada] Data Table - Ler Tickets Suporte",
+        "[Função] Filtrar Tickets Pendentes",
+        "[Função] Unificar Schema de Eventos",
+        "[Saída] Data Table - Gravar Eventos Unificados"
+      ],
+      "erro_execucao": null,
+      "ultimo_output_json": {
+        "evento_id": "TCK-10491",
+        "tipo_evento": "ticket_suporte",
+        "origem": "tabela_tickets_polling",
+        "descricao": "[FinTech Horizonte S.A.] Indisponibilidade intermitente no cluster Kubernetes us-east - Pods do servico de checkout reiniciando com erro OOMKilled desde 12:40.",
+        "severidade_inicial": "alta",
+        "entidade_afetada": "FinTech Horizonte S.A.",
+        "ambiente_ou_plano": "enterprise",
+        "timestamp_evento": "2026-12-04T12:48:00-03:00",
+        "timestamp_captacao": "2026-12-06T17:43:39.721-05:00",
+        "payload_original": "{\"ticket_code\":\"TCK-10491\",\"cliente\":\"FinTech Horizonte S.A.\",\"plano\":\"enterprise\",\"assunto\":\"Indisponibilidade intermitente no cluster Kubernetes us-east\",\"detalhes_ocorrencia\":\"Pods do servico de checkout reiniciando com erro OOMKilled desde 12:40.\",\"urgencia_informada\":\"alta\",\"criado_em\":\"2026-12-04T12:48:00-03:00\",\"status_ingestao\":\"pendente\",\"id\":1,\"createdAt\":\"2026-12-04T17:10:22.275Z\",\"updatedAt\":\"2026-12-04T17:10:22.275Z\"}",
+        "id": 174,
+        "createdAt": "2026-12-06T22:43:39.870Z",
+        "updatedAt": "2026-12-06T22:43:39.870Z"
+      }
+    },
+    {
+      "executionId": 502,
+      "workflowId": "27I36ARUEcwCquKP",
+      "workflowName": "NimbusOps - Ex04 - Triagem Recombinada com Merge",
+      "status": "error",
+      "mode": "trigger",
+      "startedAt": "2026-12-06 22:43:52.064",
+      "stoppedAt": "2026-12-06 22:43:54.779",
+      "nos_executados": [
+        "[Entrada] Schedule Trigger - Polling Tickets",
+        "[Entrada] Data Table - Ler Tickets Suporte",
+        "[Função] Filtrar Tickets Pendentes",
+        "[Função] Unificar Schema de Eventos",
+        "[Decisão] If - Severidade Alta?",
+        "[LLM] OpenAI Chat Model (gpt-4o-mini)",
+        "consultar_incidentes_servico",
+        "[Agente] AI Agent - Consultar Incidentes"
+      ],
+      "erro_execucao": "Payment required - perhaps check your payment details?",
+      "ultimo_output_json": {}
+    },
+    {
+      "executionId": 503,
+      "workflowId": "ezKuEtVyShQI8QJW",
+      "workflowName": "NimbusOps - Ex02 - Triagem Condicional e Integração de Incidentes",
+      "status": "success",
+      "mode": "trigger",
+      "startedAt": "2026-12-06 22:43:54.110",
+      "stoppedAt": "2026-12-06 22:43:59.937",
+      "nos_executados": [
+        "[Entrada] Schedule Trigger - Polling Tickets",
+        "[Entrada] Data Table - Ler Tickets Suporte",
+        "[Função] Filtrar Tickets Pendentes",
+        "[Função] Unificar Schema de Eventos",
+        "[Decisão] If - Severidade Alta?",
+        "[LLM] OpenAI Chat Model (gpt-4o-mini)",
+        "consultar_incidentes_servico",
+        "[Agente] AI Agent - Consultar Incidentes",
+        "[Função] Concatenar Incidentes na Descrição",
+        "[Saída] Data Table - Alta Severidade",
+        "[Função] Converter Demais para JSON",
+        "[Saída] Gravar Arquivo JSON - Demais Severidades"
+      ],
+      "erro_execucao": null,
+      "ultimo_output_json": {
+        "fileName": "C:/Users/dudap/.n8n-files/saida_demais_eventos_20261206_174359.json"
+      }
+    },
+    {
+      "executionId": 504,
       "workflowId": "wfOrqTp5Contratos01",
       "workflowName": "TP5 - Orquestrador Multi-Agentes Producao",
       "status": "success",
       "mode": "webhook",
-      "startedAt": "2026-11-21 22:44:08.244",
-      "stoppedAt": "2026-11-21 22:44:14.937",
+      "startedAt": "2026-12-06 22:44:19.925",
+      "stoppedAt": "2026-12-06 22:44:54.436",
       "nos_executados": [
         "Webhook Producao (POST /tp5-analise-contrato)",
         "Carregar Configuracao e Validar Entrada",
@@ -234,6 +315,7 @@
         "Agente 1: Consultar GET /status",
         "Agente 1: Consolidar Polling",
         "Agente 1 Concluído?",
+        "Agente 1 Falhou ou Timeout?",
         "Roteador: Dados Válidos para Auditoria?",
         "Agente 2: Submeter POST /run",
         "Agente 2: Preparar Polling",
@@ -241,13 +323,14 @@
         "Agente 2: Consultar GET /status",
         "Agente 2: Consolidar Polling",
         "Agente 2 Concluído?",
+        "Agente 2 Falhou ou Timeout?",
         "Empacotar Saída Agente 2",
         "Empacotar Saída Agente 1",
         "Merge Agente 1 e Agente 2",
         "Consolidar Dossiê Contratual Final",
         "LLM Chat Model (OpenRouter)",
+        "Tool: Políticas de Governança",
         "AI Agent de Governança Estratégica",
-        "Fallback Determinístico de Governança",
         "Dossiê Executivo Homologado",
         "Responder Webhook Producao"
       ],
@@ -255,9 +338,9 @@
       "ultimo_output_json": {
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
         "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-        "n8n_execution_id": "30",
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
-        "motivo_fallback_llm": "429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
+        "n8n_execution_id": "504",
+        "modo_governanca": "llm_ai_agent_n8n",
+        "motivo_fallback_llm": null,
         "dossie_tecnico": {
           "metadata_pipeline": {
             "contrato_id": "CTR-REG-02",
@@ -265,19 +348,19 @@
             "app_env": "production",
             "env_acessivel": true,
             "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-            "execution_id": "30",
-            "timestamp_conclusao": "2026-11-21T22:44:10.564Z",
+            "execution_id": "504",
+            "timestamp_conclusao": "2026-12-06T22:44:42.897Z",
             "agente_extracao": {
-              "task_id": "1518656a-aa44-4a01-8c8a-fdd9af8975e1",
+              "task_id": "874315f3-8ae6-4ab6-becc-c6668f9df60a",
               "status": "done",
-              "tentativas_polling": 1,
-              "tempo_execucao_s": 0.73
+              "tentativas_polling": 10,
+              "tempo_execucao_s": 10.32
             },
             "agente_auditoria": {
-              "task_id": "bca0b8e5-0ee1-4874-8426-9098d00ea9f6",
+              "task_id": "9fd08b60-e13e-427f-9285-435627d8205d",
               "status": "done",
-              "tentativas_polling": 1,
-              "tempo_execucao_s": 0.63
+              "tentativas_polling": 11,
+              "tempo_execucao_s": 11.17
             }
           },
           "contrato": {
@@ -303,20 +386,20 @@
               "periodicidade": "mensal",
               "soma_consistente": true,
               "discrepancia_centavos": 0,
-              "cronograma_resumo": "12 parcelas de R$ 5.000,00 (mensal)"
+              "cronograma_resumo": "12x R$ 5.000,00 (mensal)"
             },
             "vigencia": {
               "data_inicio_iso": "2026-03-01",
               "data_fim_calculada_iso": "2027-03-01",
               "vigencia_meses": 12,
               "dias_corridos_totais": 365,
-              "aviso_previo_dias": 45,
+              "aviso_previo_dias": 30,
               "vigencia_formatada": "De 2026-03-01 a 2027-03-01 (12 meses / 365 dias)"
             },
             "penalidades": {
               "percentual_multa_rescisoria": 8,
-              "base_calculo": "valor remanescente do contrato",
-              "gatilho_aplicacao": "rescisao_imotivada"
+              "base_calculo": "saldo remanescente",
+              "gatilho_aplicacao": "rescisão imotivada"
             },
             "fornecedor_homologado": {
               "cnpj": "23.456.789/0001-01",
@@ -364,7 +447,7 @@
                 "regra": "Prazo Mínimo de Aviso Prévio",
                 "status": "CONFORME",
                 "nivel_risco": "BAIXO",
-                "descricao_analise": "Aviso prévio pactuado (45 dias) atende integralmente ao requisito de segurança.",
+                "descricao_analise": "Aviso prévio pactuado (30 dias) atende integralmente ao requisito de segurança.",
                 "fundamentacao": "Diretriz Operacional de Continuidade de Negócios."
               },
               {
@@ -382,22 +465,22 @@
             "recomendacoes_mitigacao": [
               "Contrato em conformidade plena com as políticas corporativas."
             ],
-            "parecer_executivo_markdown": "# Parecer de Conformidade e Risco Contratual\n**Instrumento:** CONTRATO DE INFRAESTRUTURA DE NUVEM CORPORATIVA  \n**Data de Referência:** 2026-11-21  \n**Política Aplicada:** POL-COMPLIANCE-2026-V2  \n**Score de Compliance:** 100.0 / 100.0  \n**Classificação de Risco:** BAIXO  \n\n## Sumário Executivo\n- Regras Auditadas: 6\n- Conformes: 6\n- Alerta: 0\n- Não Conformes: 0\n\n## Detalhamento das Regras Auditadas\n- **Vigência Máxima Sem Renovação** (CONFORME | Risco: BAIXO): Vigência de 12 meses está dentro do limite padrão de até 24 meses.\n- **Teto de Multa Rescisória** (CONFORME | Risco: BAIXO): Multa rescisória de 8.0% em total conformidade com o teto de até 10.0%.\n- **Alçada de Aprovação Financeira** (CONFORME | Risco: BAIXO): Valor de R$ 60.000,00 dentro da alçada operacional regular.\n- **Limite de Alçada Homologado do Fornecedor** (CONFORME | Risco: BAIXO): Valor global (R$ 60.000,00) compatível com o limite homologado do fornecedor (R$ 300.000,00).\n- **Prazo Mínimo de Aviso Prévio** (CONFORME | Risco: BAIXO): Aviso prévio pactuado (45 dias) atende integralmente ao requisito de segurança.\n- **Regularidade Cadastral do Fornecedor** (CONFORME | Risco: BAIXO): Fornecedor homologado ativo com score de compliance de 91.0/100.\n\n## Principais Recomendações\n- Contrato em conformidade plena com as políticas corporativas."
+            "parecer_executivo_markdown": "# Relatório de Conformidade Contratual\n**Data de referência da auditoria:** 2026-12-06\n\n## 1. Visão Geral\n- **Score de conformidade calculado:** 100,0 %\n- **Risco geral sugerido:** **Baixo**\n- **Total de regras auditadas:** 6\n- **Itens conformes:** 6\n- **Itens em alerta:** 0\n- **Itens não conformes:** 0\n\n## 2. Detalhamento das Regras Auditadas\n| Regra | Status | Nível de Risco | Comentário Resumido |\n|-------|--------|----------------|---------------------|\n| Vigência Máxima Sem Renovação | **CONFORME** | Baixo | Vigência de 12 meses está dentro do limite de até 24 meses (data fim: 2027‑03‑01). |\n| Teto de Multa Rescisória | **CONFORME** | Baixo | Multa de 8 % ≤ 10 %, plenamente compatível com a política. |\n| Alçada de Aprovação Financeira | **CONFORME** | Baixo | Valor total R$ 60.000,00 está dentro da alçada operacional regular. |\n| Limite de Alçada Homologada do Fornecedor | **CONFORME** | Baixo | R$ 60.000,00 ≤ limite homologado do fornecedor (R$ 300.000,00). |\n| Prazo Mínimo de Aviso Prévio | **CONFORME** | Baixo | Aviso prévio de 30 dias atende ao requisito mínimo. |\n| Regularidade Cadastral do Fornecedor | **CONFORME** | Baixo | Fornecedor ATIVO, score 91,0/100. |\n\n## 3. Comentário Executivo\nO contrato **CONTRATO DE INFRAESTRUTURA DE NUVEM CORPORATIVA** (TechSolutions Ltda. × CloudCorp Soluções Digitais Ltda.), de valor total **R$ 60.000,00**, vigente de **01/03/2026 a 01/03/2027** (12 meses / 365 dias), encontra‑se **totalmente em conformidade** com a política POL‑COMPLIANCE‑2026‑V2 na data de referência **06/12/2026**.   \n- Não foram identificados itens em alerta ou não conformidade.   \n- A multa rescisória (8 %) está abaixo do teto legal de 10 %.   \n- O aviso prévio de 30 dias garante a segurança necessária para eventual rescisão.   \n- O fornecedor CloudCorp apresenta cadastro ativo e score de compliance de 91,0, dentro dos parâmetros esperados.   \n- O valor global está bem abaixo do limite de alçada homologado (R$ 300 mil), exigindo apenas aprovação operacional.   \n\n## 4. Recomendação\nConsiderando a conformidade integral e o risco baixo, recomenda‑se a **aprovação formal** do contrato, com registro no sistema de governança e monitoramento dos prazos de vigência e aviso prévio ao longo do período contratual.\n\n---   \n*Este relatório foi gerado com base unicamente nos dados estruturados fornecidos e na política corporativa POL‑COMPLIANCE‑2026‑V2. Não foram inseridas interpretações ou alterações de regras.*"
           },
           "decisao_governanca": "APROVADO_SUMARIAMENTE"
         },
-        "deliberacao_executiva_ia": "Deliberacao Executiva (Fallback Deterministico - POL-COMPLIANCE-2026-V2):\n- Instrumento: CONTRATO DE INFRAESTRUTURA DE NUVEM CORPORATIVA | Valor Global: R$ 60000\n- Score de Conformidade: 100/100 | Nivel de Risco: BAIXO\n- Regras: 6 (6 conformes, 0 alertas, 0 nao conformes)\n- Decisao de Governanca: APROVADO_SUMARIAMENTE\n- Motivo do Fallback LLM: 429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
-        "homologado_em": "2026-11-21T22:44:14.912Z"
+        "deliberacao_executiva_ia": "**Parecer Estratégico Executivo – Contrato CTR‑REG‑02**  \n\n---\n\n### 1. Sumário do Negócio  \n- **Título do Contrato:** CONTRATO DE INFRAESTRUTURA DE NUVEM CORPORATIVA  \n- **Partes:** TechSolutions Ltda. (CONTRATANTE) × CloudCorp Soluções Digitais Ltda. (CONTRATADA)  \n- **Objeto:** Locação de clusters dedicados em nuvem para cargas de trabalho de IA.  \n- **Valor Total:** R$ 60.000,00 (12 parcelas mensais de R$ 5.000,00).  \n- **Vigência:** 01/03/2026 → 01/03/2027 (12 meses / 365 dias).  \n- **Fornecedor Homologado:** CNPJ 23.456.789/0001‑01, situação cadastral **ATIVA**, score compliance 91,0/100, categoria de risco **BAIXO**.  \n- **Penalidades:** Multa rescisória de **8 %** sobre o saldo remanescente (gatilho: rescisão imotivada).  \n- **Aviso Prévio:** 30 dias pactuados.  \n\n---\n\n### 2. Avaliação de Risco e Multas  \n\n| Item | Resultado | Fundamentação / Referência |\n|------|-----------|----------------------------|\n| **Conformidade geral** | **100 %** (6/6 regras auditadas) | Auditoria interna (2026‑12‑06) |\n| **Vigência máxima sem renovação** | Conforme | Limite padrão até 24 meses; contrato 12 meses (POL‑COMPLIANCE‑2026‑V2) |\n| **Teto de multa rescisória** | Conforme | 8 % ≤ 10 % (recomendado) – dentro do teto crítico de 20 % |\n| **Alçada de aprovação financeira** | Conforme | R$ 60.000,00 ≤ limite gerencial de R$ 100.000,00 (POL‑COMPLIANCE‑2026‑V2) |\n| **Limite de alçada homologada do fornecedor** | Conforme | R$ 60.000,00 ≤ R$ 300.000,00 (cadastro de fornecedores) |\n| **Prazo mínimo de aviso prévio** | Conforme | 30 dias ≥ 30 dias exigidos (Diretriz Operacional de Continuidade) |\n| **Regularidade cadastral do fornecedor** | Conforme | Score 91 ≥ 75 (requisito mínimo de homologação) |\n| **Risco geral** | **BAIXO** | Nenhum item em alerta ou não conformidade |\n| **Multa rescisória** | **Aceitável** | 8 % abaixo do teto recomendado (10 %) e muito abaixo do teto crítico (20 %) |\n\n**Conclusão da avaliação:** O contrato apresenta risco baixo, total conformidade com as políticas corporativas e a multa rescisória está dentro dos limites recomendados.\n\n---\n\n### 3. Decisão Final  \n\n**🟢 Aprovação Direta**  \n\n- O valor global (R$ 60.000,00) está **dentro da alçada operacional regular** (limite gerencial = R$ 100.000,00).  \n- O fornecedor está **homologado e ativo** com score acima do mínimo exigido (75).  \n- Não há restrições jurídicas nem itens não conformes que exijam intervenção da Diretoria ou bloqueio jurídico.  \n\nPortanto, a deliberação recomendada é a **aprovação direta** do contrato, com registro no sistema de governança.\n\n---\n\n### 4. Próximos Passos Operacionais  \n\n1. **Registro no Sistema de Governança**  \n   - Inserir o contrato (CTR‑REG‑02) no módulo de gestão contratual, vinculando‑o ao fornecedor homologado e ao respectivo score de compliance.  \n\n2. **Monitoramento de Prazos**  \n   - Definir alertas automáticos para:  \n     * **Vigência:** 30 dias antes do término (01/02/2027) para discussão de renovação ou rescisão.  \n     * **Aviso Prévio:** 30 dias antes de qualquer intenção de rescisão imotivada, para cumprimento da cláusula contratual.  \n\n3. **Controle Financeiro**  \n   - Programar o pagamento das 12 parcelas mensais de R$ 5.000,00, conferindo a consistência do valor total (R$ 60.000,00).  \n   - Caso ocorra rescisão antecipada, aplicar a multa de 8 % sobre o saldo remanescente, observando o teto de 10 % definido pela política.  \n\n4. **Revisão Periódica**  \n   - Agendar revisão trimestral do score de compliance do fornecedor e da conformidade contratual, garantia de que permaneça dentro dos parâmetros de risco baixo.  \n\n5. **Comunicação à Diretoria**  \n   - Enviar resumo deste parecer (via e‑relatório) para ciência da Diretoria, destacando a aprovação direta e as condições de monitoramento.  \n\n---\n\n**Assinatura Eletrônica (Agente Executivo de Governança e Compliance – n8n)**  \n*Data de emissão: 06 de dezembro de 2026*  \n\n--- \n\n*Este parecer foi gerado com base no dossiê consolidado (Agente 1 + Agente 2) e nas políticas corporativas consultadas via ferramenta “consultar_politicas_governanca” (POL‑COMPLIANCE‑2026‑V2).*",
+        "homologado_em": "2026-12-06T22:44:54.396Z"
       }
     },
     {
-      "executionId": 31,
+      "executionId": 505,
       "workflowId": "wfOrqTp5Contratos01",
       "workflowName": "TP5 - Orquestrador Multi-Agentes Producao",
       "status": "success",
       "mode": "webhook",
-      "startedAt": "2026-11-21 22:44:14.983",
-      "stoppedAt": "2026-11-21 22:44:21.566",
+      "startedAt": "2026-12-06 22:44:54.461",
+      "stoppedAt": "2026-12-06 22:45:36.058",
       "nos_executados": [
         "Webhook Producao (POST /tp5-analise-contrato)",
         "Carregar Configuracao e Validar Entrada",
@@ -407,6 +490,7 @@
         "Agente 1: Consultar GET /status",
         "Agente 1: Consolidar Polling",
         "Agente 1 Concluído?",
+        "Agente 1 Falhou ou Timeout?",
         "Roteador: Dados Válidos para Auditoria?",
         "Agente 2: Submeter POST /run",
         "Agente 2: Preparar Polling",
@@ -414,13 +498,14 @@
         "Agente 2: Consultar GET /status",
         "Agente 2: Consolidar Polling",
         "Agente 2 Concluído?",
+        "Agente 2 Falhou ou Timeout?",
         "Empacotar Saída Agente 2",
         "Empacotar Saída Agente 1",
         "Merge Agente 1 e Agente 2",
         "Consolidar Dossiê Contratual Final",
         "LLM Chat Model (OpenRouter)",
+        "Tool: Políticas de Governança",
         "AI Agent de Governança Estratégica",
-        "Fallback Determinístico de Governança",
         "Dossiê Executivo Homologado",
         "Responder Webhook Producao"
       ],
@@ -428,9 +513,9 @@
       "ultimo_output_json": {
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
         "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-        "n8n_execution_id": "31",
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
-        "motivo_fallback_llm": "429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
+        "n8n_execution_id": "505",
+        "modo_governanca": "llm_ai_agent_n8n",
+        "motivo_fallback_llm": null,
         "dossie_tecnico": {
           "metadata_pipeline": {
             "contrato_id": "CTR-REG-03",
@@ -438,19 +523,19 @@
             "app_env": "production",
             "env_acessivel": true,
             "orquestrador": "n8n Multi-Agent Production Workflow (TP5)",
-            "execution_id": "31",
-            "timestamp_conclusao": "2026-11-21T22:44:17.251Z",
+            "execution_id": "505",
+            "timestamp_conclusao": "2026-12-06T22:45:20.487Z",
             "agente_extracao": {
-              "task_id": "3a251d7d-6aef-4388-88f1-6c225a1b0c6f",
+              "task_id": "0c6c11cb-5c99-4e58-8572-1f3721c0b191",
               "status": "done",
-              "tentativas_polling": 1,
-              "tempo_execucao_s": 0.66
+              "tentativas_polling": 8,
+              "tempo_execucao_s": 8.41
             },
             "agente_auditoria": {
-              "task_id": "7e3120ec-a5ef-4fbf-81b9-0b50a5946b20",
+              "task_id": "9384db1c-ac85-44f0-b072-9c024f044ff0",
               "status": "done",
-              "tentativas_polling": 1,
-              "tempo_execucao_s": 0.55
+              "tentativas_polling": 16,
+              "tempo_execucao_s": 16.46
             }
           },
           "contrato": {
@@ -476,7 +561,7 @@
               "periodicidade": "mensal",
               "soma_consistente": true,
               "discrepancia_centavos": 0,
-              "cronograma_resumo": "24 parcelas de R$ 10.000,00 (mensal)"
+              "cronograma_resumo": "24x R$ 10.000,00 mensais = R$ 240.000,00"
             },
             "vigencia": {
               "data_inicio_iso": "2026-06-01",
@@ -488,8 +573,8 @@
             },
             "penalidades": {
               "percentual_multa_rescisoria": 30,
-              "base_calculo": "valor remanescente do contrato",
-              "gatilho_aplicacao": "rescisao_imotivada"
+              "base_calculo": "saldo remanescente",
+              "gatilho_aplicacao": "percentual"
             },
             "fornecedor_homologado": {
               "cnpj": "99.888.777/0001-66",
@@ -552,22 +637,22 @@
               "Adequar Prazo Mínimo de Aviso Prévio: Aviso prévio pactuado (15 dias) é inferior ao prazo mínimo operacional requerido de 30 dias.",
               "Adequar Regularidade Cadastral do Fornecedor: Fornecedor com situação cadastral 'SUSPENSA' no cadastro corporativo. Contratação vedada pelas normas de compliance."
             ],
-            "parecer_executivo_markdown": "# Parecer de Conformidade e Risco Contratual\n**Instrumento:** CONTRATO EMERGENCIAL DE AUTOMACAO LEGADA  \n**Data de Referência:** 2026-11-21  \n**Política Aplicada:** POL-COMPLIANCE-2026-V2  \n**Score de Compliance:** 24.0 / 100.0  \n**Classificação de Risco:** CRITICO  \n\n## Sumário Executivo\n- Regras Auditadas: 5\n- Conformes: 0\n- Alerta: 2\n- Não Conformes: 3\n\n## Detalhamento das Regras Auditadas\n- **Vigência Máxima Sem Renovação** (ALERTA | Risco: MEDIO): Vigência pactuada (36 meses) supera o limite padrão sem renovação formal de 24 meses, exigindo cláusula de revisão periódica.\n- **Teto de Multa Rescisória** (NAO_CONFORME | Risco: ALTO): Multa rescisória fixada em 30.0%, ultrapassando o teto crítico máximo de 20.0% e configurando potencial cláusula penal excessiva/abusiva.\n- **Alçada de Aprovação Financeira** (ALERTA | Risco: ALTO): Valor global do contrato (R$ 240.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.\n- **Prazo Mínimo de Aviso Prévio** (NAO_CONFORME | Risco: ALTO): Aviso prévio pactuado (15 dias) é inferior ao prazo mínimo operacional requerido de 30 dias.\n- **Regularidade Cadastral do Fornecedor** (NAO_CONFORME | Risco: CRITICO): Fornecedor com situação cadastral 'SUSPENSA' no cadastro corporativo. Contratação vedada pelas normas de compliance.\n\n## Principais Recomendações\n- Adequar Vigência Máxima Sem Renovação: Vigência pactuada (36 meses) supera o limite padrão sem renovação formal de 24 meses, exigindo cláusula de revisão periódica.\n- Adequar Teto de Multa Rescisória: Multa rescisória fixada em 30.0%, ultrapassando o teto crítico máximo de 20.0% e configurando potencial cláusula penal excessiva/abusiva.\n- Adequar Alçada de Aprovação Financeira: Valor global do contrato (R$ 240.000,00) excede a alçada gerencial (R$ 100.000,00), demandando obrigatoriamente ratificação formal da Diretoria Executiva.\n- Adequar Prazo Mínimo de Aviso Prévio: Aviso prévio pactuado (15 dias) é inferior ao prazo mínimo operacional requerido de 30 dias.\n- Adequar Regularidade Cadastral do Fornecedor: Fornecedor com situação cadastral 'SUSPENSA' no cadastro corporativo. Contratação vedada pelas normas de compliance."
+            "parecer_executivo_markdown": "### Relatório de Conformidade Contratual\n\n**Data de referência da auditoria:** 2026-12-06\n\n**Contrato:** CONTRATO EMERGENCIAL DE AUTOMACAO LEGADA\n**Contratante:** TechSolutions Ltda. (CNPJ 12.345.678/0001-90)\n**Contratada:** FraudeTech Serviços Suspensos ME (CNPJ 99.888.777/0001-66)\n\n#### Visão Geral\n- **Score de conformidade calculado:** 24,0/100\n- **Risco geral sugerido:** CRITICO\n- **Total de regras auditadas:** 5 (conformes: 0, alertas: 2, não‑conformes: 3)\n\n#### Principais Resultados\n1. **Vigência Máxima Sem Renovação – ALERTA**   - A vigência de 36 meses (01/06/2026 → 01/06/2029) excede o limite corporativo de 24 meses sem renovação formal. Recomenda‑se a inclusão de cláusula de revisão periódica ou renegociação do prazo.\n\n2. **Teto de Multa Rescisória – NÃO CONFORME (ALTO)**   - Multa de 30,0 % sobre o saldo remanescente ultrapassa o teto crítico de 20,0 % previsto no Código Civil (Art. 413 CC) e na política interna. A cláusula deve ser reescrita para ficar dentro do limite ou submetida à aprovação jurídica.\n\n3. **Alçada de Aprovação Financeira – ALERTA**   - O valor total de R$ 240.000,00 sobrepõe a alçada gerencial de R$ 100.000,00. É necessária a ratificação formal da Diretoria Executiva antes da assinatura final.\n\n4. **Prazo Mínimo de Aviso Prévio – NÃO CONFORME (ALTO)**   - Pactuado em 15 dias, inferior ao mínimo operacional de 30 dias. Ajuste do contrato ou aditivo necessário para adequação.\n\n5. **Regularidade Cadastral do Fornecedor – NÃO CONFORME (CRITICO)**   - A fornecedora FraudeTech apresenta situação cadastral **SUSPENSA** e score de compliance 25. Conforme norma de prevenção a fraudes, a contratação está vedada. É imprescindível a substituição do fornecedor ou a regularização cadastral antes de qualquer movimentação financeira.\n\n#### Recomendações Imediatas\n- Suspender o processo de assinatura até regularização da situação cadastral do fornecedor.\n- Solicitar revisão da cláusula de multa rescisória para adequação ao teto de 20 %.\n- Incluir cláusula de revisão de vigência ou limitar o prazo a 24 meses com eventual prorrogação via ata de registro de preços.\n- Obter ratificação da Diretoria Executiva para o valor acima de R$ 100.000,00.\n- Ajustar o aviso prévio para, no mínimo, 30 dias.\n\n---   *Este parecer baseia‑se exclusivamente nos dados estruturados fornecidos e na política POL‑COMPLIANCE‑2026‑V2. Qualquer alteração ou interpretação adicional deve passar pela área de compliance.*"
           },
           "decisao_governanca": "BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA"
         },
-        "deliberacao_executiva_ia": "Deliberacao Executiva (Fallback Deterministico - POL-COMPLIANCE-2026-V2):\n- Instrumento: CONTRATO EMERGENCIAL DE AUTOMACAO LEGADA | Valor Global: R$ 240000\n- Score de Conformidade: 24/100 | Nivel de Risco: CRITICO\n- Regras: 5 (0 conformes, 2 alertas, 3 nao conformes)\n- Decisao de Governanca: BLOQUEADO_REVISAO_JURIDICA_OBRIGATORIA\n- Motivo do Fallback LLM: 429 Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit\n\nTroubleshooting URL: https://docs.langchain.com/os",
-        "homologado_em": "2026-11-21T22:44:21.542Z"
+        "deliberacao_executiva_ia": "**parecer estratégico executivo – CONTRATO CTR‑REG‑03**  \n*Deliberação para a Diretoria Executiva*  \n\n---\n\n### 1. Sumário do Negócio  \n- **Título:** CONTRATO EMERGENCIAL DE AUTOMACAO LEGADA  \n- **Partes:**  \n  * Contratante: **TechSolutions Ltda.** (CNPJ 12.345.678/0001‑90)  \n  * Contratada: **FraudeTech Serviços Suspensos ME** (CNPJ 99.888.777/0001‑66)  \n- **Objeto:** Suporte operacional a rotinas automatizadas.  \n- **Valor total:** R$ 240.000,00 (24 parcelas mensais de R$ 10.000,00).  \n- **Vigência:** 01/06/2026 → 01/06/2029 (36 meses/1096 dias).  \n- **Penalidades:** multa rescisória 30 % sobre saldo remanescente.  \n\n---\n\n### 2. Avaliação de Risco e Multas  \n\n| Regra auditada | Status | Nível de risco | Descrição resumo | Referência política |\n|----------------|--------|----------------|------------------|----------------------|\n| **Vigência Máxima Sem Renovação** | ALERTA | MEDIO | Prazo de 36 meses supera limite padrão de 24 meses sem renovação formal. | POL‑COMPLIANCE‑2026‑V2 (máx. 24 meses) |\n| **Teto de Multa Rescisória** | NÃO CONFORME | ALTO | Multa 30 % > teto crítico 20 % (e > recomendado 10 %). Configura cláusula penal excessiva. | Código Civil Art. 413 CC; POL‑COMPLIANCE‑2026‑V2 (teto crítico 20 %) |\n| **Alçada de Aprovação Financeira** | ALERTA | ALTO | Valor global R$ 240 k > alçada gerencial R$ 100 k. Exige ratificação da Diretoria Executiva. | Manual de Alçadas – Nível 1 |\n| **Prazo Mínimo de Aviso Prévio** | NÃO CONFORME | ALTO | Aviso prévio pactuado 15 dias < mínimo operacional 30 dias. | Diretriz de Continuidade de Negócios |\n| **Regularidade Cadastral do Fornecedor** | NÃO CONFORME | CRÍTICO | Fornecedor com situação **SUSPENSA** no cadastro corporativo; score 25 < 75 exigido. Contratação vedada. | Norma de Homologação de Terceiros e Prevenção a Fraudes |\n\n**Pontos críticos:**  \n- O fornecedor encontra‑se suspenso no cadastro nacional de empresas inidôneas (CEIS), o que **impede a contratação** independentemente de outros ajustes.  \n- Multa rescisória e aviso prévio estão fora dos limites regulamentares, gerando risco de anulação contratual e sanções legais.  \n- O valor total excede a alçada gerencial, exigindo decisão da alta direção.  \n\n---\n\n### 3. Decisão Final  \n\n**🛑 BLOQUEIO JURÍDICO OBRIGATÓRIO**  \n\n- O contrato **não pode ser celebrado ou executado na configuração atual**.  \n- As múltiplas não‑conformidades, especialmente a situação cadastral do fornecedor, impedem a validade do acordo segundo as políticas internas e a legislação civil.  \n- Apenas após a **regularização completa** de todos os itens abaixo (ver “Próximos passos”) é que poderá ser reavaliada a possibilidade de aprovação, podendo então ser submetida à **Alçada da Diretoria** para ratificação do valor e das cláusulas ajustadas.\n\n---\n\n### 4. Próximos Passos Operacionais  \n\n| Ação | Responsável | Prazo / Condição |\n|------|--------------|------------------|\n| **1. Suspensão do processo de assinatura** | Equipe de Contratações | Imediato |\n| **2. Regularização cadastral do fornecedor** – solicitar retirada do CEIS, atualizar score de compliance ≥ 75 e obter nova homologação. | Fornecedor / Compliance | 30 dias (ou até regularização) |\n| **3. Revisão da cláusula de multa rescisória** – adequar ao teto crítico de 20 % (ou ao recomendado 10 %). | Área Jurídica | Após regularização do fornecedor |\n| **4. Ajuste da vigência contratual** – limitar a 24 meses sem renovação formal ou incluir cláusula de revisão periódica (ata de registro de preços). | Gerente de Contratos | Imediato |\n| **5. Adequação do aviso prévio** – mínimo de 30 dias (recomendado 45 dias para serviços críticos). | Gerente de Contratos | Imediato |\n| **6. Solicitação de ratificação da Diretoria Executiva** – apresentação do contrato reescrito com todas as adequações. | Gerente de Contratos | Após conclusão dos itens 2‑5 |\n| **7. Re‑auditoria de conformidade** – validar que todos os itens estejam “conformes” antes da assinatura final. | Auditoria Interna | Após os ajustes |\n\n---\n\n**Conclusão:** Diante do quadro de riscos críticos (fornecedor suspenso, multa e prazos fora dos limites, valor acima da alçada gerencial), a decisão executiva é **bloquear a contratação até que as correções necessárias sejam implementadas e homologadas**. Somente então o contrato poderá ser submetido à ratificação da Diretoria Executiva.  \n\n---  \n\n*Elaborado pelo Agente Executivo de Governança e Compliance – n8n Multi‑Agent Production Workflow (TP5).*",
+        "homologado_em": "2026-12-06T22:45:36.022Z"
       }
     },
     {
-      "executionId": 32,
+      "executionId": 506,
       "workflowId": "wfOrqTp5Contratos01",
       "workflowName": "TP5 - Orquestrador Multi-Agentes Producao",
       "status": "error",
       "mode": "webhook",
-      "startedAt": "2026-11-21 22:44:21.583",
-      "stoppedAt": "2026-11-21 22:44:24.844",
+      "startedAt": "2026-12-06 22:45:36.085",
+      "stoppedAt": "2026-12-06 22:45:46.903",
       "nos_executados": [
         "Webhook Producao (POST /tp5-analise-contrato)",
         "Carregar Configuracao e Validar Entrada",
@@ -577,6 +662,7 @@
         "Agente 1: Consultar GET /status",
         "Agente 1: Consolidar Polling",
         "Agente 1 Concluído?",
+        "Agente 1 Falhou ou Timeout?",
         "Roteador: Dados Válidos para Auditoria?",
         "Agente 2: Submeter POST /run"
       ],
@@ -584,13 +670,13 @@
       "ultimo_output_json": {}
     },
     {
-      "executionId": 33,
+      "executionId": 507,
       "workflowId": "wfErrTp5Contratos01",
       "workflowName": "TP5 - Error Workflow (Observabilidade e Roteamento de Falhas)",
       "status": "success",
       "mode": "error",
-      "startedAt": "2026-11-21 22:44:24.868",
-      "stoppedAt": "2026-11-21 22:44:24.913",
+      "startedAt": "2026-12-06 22:45:46.937",
+      "stoppedAt": "2026-12-06 22:45:47.000",
       "nos_executados": [
         "Error Trigger",
         "Classificar Falha e Montar Alerta",
@@ -604,7 +690,7 @@
         "severidade": "CRITICA",
         "origem_classificada": "AGENTE_2_CONFORMIDADE",
         "canal_alerta": "#alertas-contratos-tp5",
-        "execution_id_origem": "32",
+        "execution_id_origem": "506",
         "notificacao_entregue": true,
         "detalhe_entrega": "ALERTA_REGISTRADO",
         "alerta": {
@@ -616,19 +702,19 @@
           "origem_classificada": "AGENTE_2_CONFORMIDADE",
           "workflow_id": "wfOrqTp5Contratos01",
           "workflow_nome": "TP5 - Orquestrador Multi-Agentes Producao",
-          "execution_id_origem": "32",
+          "execution_id_origem": "506",
           "execution_mode": "webhook",
           "ultimo_no_executado": "Agente 2: Submeter POST /run",
           "mensagem_erro_sanitizada": "The service refused the connection - perhaps it is offline",
           "acao_recomendada": "Verificar disponibilidade do Agente 2 (porta 8002 / logs FastAPI) antes de aprovar o contrato.",
-          "registrado_em": "2026-11-21T22:44:24.884Z"
+          "registrado_em": "2026-12-06T22:45:46.960Z"
         }
       }
     }
   ],
   "alertas_error_trigger_capturados": [
     {
-      "recebido_em_utc": "2026-11-21T22:44:24.905513+00:00",
+      "recebido_em_utc": "2026-12-06T22:45:46.989836+00:00",
       "path": "/alertas",
       "payload": {
         "evento": "FALHA_PIPELINE_CONTRATOS",
@@ -639,12 +725,12 @@
         "origem_classificada": "AGENTE_2_CONFORMIDADE",
         "workflow_id": "wfOrqTp5Contratos01",
         "workflow_nome": "TP5 - Orquestrador Multi-Agentes Producao",
-        "execution_id_origem": "32",
+        "execution_id_origem": "506",
         "execution_mode": "webhook",
         "ultimo_no_executado": "Agente 2: Submeter POST /run",
         "mensagem_erro_sanitizada": "The service refused the connection - perhaps it is offline",
         "acao_recomendada": "Verificar disponibilidade do Agente 2 (porta 8002 / logs FastAPI) antes de aprovar o contrato.",
-        "registrado_em": "2026-11-21T22:44:24.884Z"
+        "registrado_em": "2026-12-06T22:45:46.960Z"
       }
     }
   ]

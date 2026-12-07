@@ -29,7 +29,7 @@ agent1/
 ├── AGENTS.md                      # Contrato formal de papel, comportamento e restrições do Agente 1
 ├── TASK.md                        # Catálogo formal de tarefas, inputs, outputs e fallbacks do Agente 1
 ├── TOOLS.md                       # Contrato formal Pydantic das tools (@function_tool e @mcp.tool)
-├── main.py                        # Serviço REST FastAPI com BackgroundTasks (/run, /status e /health)
+├── main.py                        # Serviço REST FastAPI (/run, /status, /health, /fornecedores, /documentos)
 ├── mcp_server.py                  # Servidor MCP FastMCP (@mcp.tool() com schemas Pydantic v2)
 ├── seguranca.py                   # Controles anti-Prompt Injection, X-API-Key e redação de erros
 ├── agente_extracao.py             # Agente de extração com OpenAI Agents SDK e Runner.run
@@ -179,6 +179,11 @@ Consulta o progresso e o resultado da extração.
   }
   ```
 
+### 4.3. Endpoints Somente Leitura para Consulta Web e Chatbot (`GET /fornecedores`, `GET /documentos`)
+- **`GET /fornecedores`:** retorna os registros da tabela estruturada `cadastro_fornecedores` no SQLite (`fonte`, `total`, `fornecedores`).
+- **`GET /documentos`:** retorna as minutas em texto livre (`contrato_exemplo.txt`, `contrato_exemplo_2.txt`) e os registros textuais de `rag_documentos` (`contratos_nao_estruturados`, `precedentes_rag`).
+- Ambos são protegidos pela mesma validação condicional `X-API-Key` (`AGENT1_API_KEY`).
+
 ---
 
 ## 5. Estratégia de Context Engineering Adotada
@@ -273,10 +278,10 @@ Com base na execução real da suíte do TP4 (`evidencia_testes_endpoints.json`,
 | Comportamento Observado nos Testes | Alteração Aplicada | Arquivo / Função | Resultado Esperado |
 | :--- | :--- | :--- | :--- |
 | `data_inicio_iso` / `data_fim_calculada_iso` devolvidos pelo LLM com timestamp completo (`T00:00:00-03:00`) ou fallback silencioso ao receber datas por extenso em português (`1º de setembro de 2026`). | Criado parser `_parse_data_flexivel` para datas ISO, timestamps, `DD/MM/AAAA` e datas por extenso PT-BR com ordinal/acentos, além do flag `data_fallback_aplicado` e validador `validar_data_iso_estrita` no schema Pydantic. | `tools.py` (`_parse_data_flexivel`, `normalizar_prazos_e_datas_fn`), `models.py` (`PeriodoVigencia`) | Datas normalizadas estritamente em `YYYY-MM-DD` sem fallback indevido. |
-| Truncamento artificial `min(data_obj.day, 28)` encurtava vigências que terminam nos dias 29–31 e divergia de `dias_corridos_totais` calculados mentalmente pelo LLM (`183` vs `181` dias). | Substituído `min(day, 28)` pelo último dia real do mês via `calendar.monthrange(ano_fim, mes_fim)[1]`, configurado `ModelSettings(tool_choice="required")` (`max_turns=5`, `timeout_s=55.0`), reforçado prompt e adicionado `@model_validator reconciliar_dias_corridos`. | `tools.py` (`normalizar_prazos_e_datas_fn`), `models.py` (`PeriodoVigencia`), `agente_extracao.py` | Cálculo de dias corridos 100% fiel ao calendário real, chamada obrigatória das tools e invariante no modelo. |
+| Truncamento artificial `min(data_obj.day, 28)` encurtava vigências que terminam nos dias 29–31 e divergia de `dias_corridos_totais` calculados mentalmente pelo LLM (`183` vs `181` dias). | Substituído `min(day, 28)` pelo último dia real do mês via `calendar.monthrange(ano_fim, mes_fim)[1]`, configurado `ModelSettings(tool_choice="required")` (`max_turns=5`, `timeout_s=22.0`), reforçado prompt e adicionado `@model_validator reconciliar_dias_corridos`. | `tools.py` (`normalizar_prazos_e_datas_fn`), `models.py` (`PeriodoVigencia`), `agente_extracao.py` | Cálculo de dias corridos 100% fiel ao calendário real, chamada obrigatória das tools e invariante no modelo. |
 | Campo `papel` das partes ocasionalmente retornado em minúsculas (`"contratante"` / `"contratada"`). | Adicionado validador `normalizar_papel` em `ParteContratante` e exigência explícita em maiúsculas no prompt do extrator. | `models.py` (`ParteContratante`), `agente_extracao.py` (`PROMPT_SISTEMA_AGENTE_EXTRATOR`) | Padronização garantida em `"CONTRATANTE"` e `"CONTRATADA"`. |
 | `extrair_e_validar_tabela_financeira` aceitava parâmetros `<= 0` e formatava `cronograma_resumo` no padrão US (`R$ 10,000.00`). | Adicionadas guardas para `valor_total > 0`, `parcelas_qtd >= 1` e `valor_parcela > 0`, helper `_formatar_brl`, `discrepancia_centavos` inteira exata, `@model_validator reconciliar_consistencia_financeira` em `CronogramaFinanceiro` e limites `ge`/`le` em `FornecedorHomologadoInfo` (além de remoção de código morto em `tools.py`). | `tools.py` (`extrair_e_validar_tabela_financeira_fn`, `_formatar_brl`), `models.py` (`CronogramaFinanceiro`, `FornecedorHomologadoInfo`, `ClausulaPenal`) | Rejeição antecipada de entradas inválidas, invariante matemática no modelo e saída monetária em PT-BR. |
-| Execuções concorrentes no `POST /run` travavam chamadas simultâneas a `Runner.run_sync`, subagente cadastral não impunha `tool_choice="required"` e o sub-workflow `IT2Helo3G5z3dBTE` precisava de `task_id` autônomo. | Serialização segura com `_LOCK_RUNNER` / `_LOCK_SUBAGENTE` + timeout rígido (`55s` agente / `40s` subagente) com `ModelSettings(tool_choice="required")`, e suporte a `demo-subworkflow-*` em `GET /status/{task_id}`. | `agente_extracao.py`, `subagente_cadastral.py`, `main.py` | Execução concorrente resiliente no n8n, invocação garantida das tools e sub-workflow testável isoladamente. |
+| Execuções concorrentes no `POST /run` travavam chamadas simultâneas a `Runner.run_sync`, subagente cadastral não impunha `tool_choice="required"` e o sub-workflow `IT2Helo3G5z3dBTE` precisava de `task_id` autônomo. | Serialização segura com `_LOCK_RUNNER` / `_LOCK_SUBAGENTE` + timeout rígido (`22s` agente / `40s` subagente) com `ModelSettings(tool_choice="required")`, suporte a `demo-subworkflow-*` em `GET /status/{task_id}` e endpoints `GET /fornecedores` / `GET /documentos` para o Chatbot Web. | `agente_extracao.py`, `subagente_cadastral.py`, `main.py` | Execução concorrente resiliente no n8n, invocação garantida das tools e exposição segura para consultas estruturadas/não estruturadas. |
 | Warnings do `claude doctor` sobre regras `Write(...)` redundantes em `.claude/settings.json`. | Removidas regras `Write(...)`, mantendo exclusivamente `Edit(...)` nas listas `deny` e `ask`. | `.claude/settings.json` | Zero warnings na validação formal do Claude Code. |
 
 ---

@@ -11,9 +11,10 @@ Endpoints:
 import sys
 import uuid
 import time
+import sqlite3
 import threading
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 from enum import Enum
 
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Depends, status
@@ -25,8 +26,15 @@ if str(diretorio_atual) not in sys.path:
     sys.path.insert(0, str(diretorio_atual))
 
 from agente_extracao import extrair_contrato_completo
+from memoria_rag import CAMINHO_BANCO_PADRAO, inicializar_fonte_estruturada_fornecedores
 from models import DadosContratoExtraido
-from seguranca import MAX_CHARS_CONTRATO, api_key_ativa, sanitizar_mensagem_erro, verificar_api_key
+from seguranca import (
+    MAX_CHARS_CONTRATO,
+    api_key_ativa,
+    sanitizar_mensagem_erro,
+    sanitizar_texto_tool_output,
+    verificar_api_key,
+)
 
 app = FastAPI(
     title="Agente 1 - Serviço REST de Extração de Contratos",
@@ -185,6 +193,110 @@ def get_status(task_id: str):
         data=info["data"],
         error=info["error"]
     )
+
+
+@app.get(
+    "/fornecedores",
+    dependencies=[Depends(verificar_api_key)],
+    tags=["Dados Estruturados"],
+    summary="Consulta fornecedores homologados na tabela relacional SQLite (somente leitura)",
+)
+def listar_fornecedores(q: Optional[str] = None) -> Dict[str, Any]:
+    """Retorna registros da fonte estruturada `cadastro_fornecedores` com filtro textual opcional."""
+    inicializar_fonte_estruturada_fornecedores()
+    termo = (q or "").strip().lower()
+    fornecedores: List[Dict[str, Any]] = []
+    with sqlite3.connect(str(CAMINHO_BANCO_PADRAO), check_same_thread=False) as conn:
+        rows = conn.execute(
+            """
+            SELECT cnpj, razao_social, nome_fantasia, situacao_cadastral,
+                   score_compliance, limite_alcada_brl, categoria_risco,
+                   data_homologacao, restricoes_juridicas
+            FROM cadastro_fornecedores
+            ORDER BY razao_social ASC
+            """
+        ).fetchall()
+        for row in rows:
+            restricao_limpa = sanitizar_texto_tool_output(str(row[8] or ""))
+            registro = {
+                "cnpj": row[0],
+                "razao_social": row[1],
+                "nome_fantasia": row[2],
+                "situacao_cadastral": row[3],
+                "score_compliance": row[4],
+                "limite_alcada_brl": row[5],
+                "categoria_risco": row[6],
+                "data_homologacao": row[7],
+                "restricoes_juridicas": restricao_limpa,
+            }
+            if termo:
+                alvo = " ".join(str(v or "") for v in registro.values()).lower()
+                if termo not in alvo:
+                    continue
+            fornecedores.append(registro)
+    return {
+        "fonte": "cadastro_fornecedores (SQLite)",
+        "total": len(fornecedores),
+        "fornecedores": fornecedores,
+    }
+
+
+@app.get(
+    "/documentos",
+    dependencies=[Depends(verificar_api_key)],
+    tags=["Dados Não Estruturados"],
+    summary="Lista minutas contratuais em texto livre e precedentes RAG (somente leitura)",
+)
+def listar_documentos_nao_estruturados(q: Optional[str] = None) -> Dict[str, Any]:
+    """Retorna os arquivos de contrato em texto bruto e os documentos da tabela `rag_documentos`."""
+    termo = (q or "").strip().lower()
+    contratos: List[Dict[str, Any]] = []
+    for nome_arquivo in ("contrato_exemplo.txt", "contrato_exemplo_2.txt"):
+        caminho = diretorio_atual / nome_arquivo
+        if caminho.exists():
+            conteudo = caminho.read_text(encoding="utf-8")
+            if termo and termo not in nome_arquivo.lower() and termo not in conteudo.lower():
+                continue
+            contratos.append(
+                {
+                    "arquivo": f"agent1/{nome_arquivo}",
+                    "tamanho_chars": len(conteudo),
+                    "conteudo": conteudo,
+                }
+            )
+
+    precedentes: List[Dict[str, Any]] = []
+    if CAMINHO_BANCO_PADRAO.exists():
+        with sqlite3.connect(str(CAMINHO_BANCO_PADRAO), check_same_thread=False) as conn:
+            tabela = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='rag_documentos'"
+            ).fetchone()
+            if tabela:
+                rows = conn.execute(
+                    "SELECT documento_id, titulo, categoria, conteudo FROM rag_documentos ORDER BY id ASC"
+                ).fetchall()
+                for doc_id, titulo, categoria, conteudo in rows:
+                    conteudo_limpo = sanitizar_texto_tool_output(str(conteudo or ""))
+                    item = {
+                        "documento_id": doc_id,
+                        "titulo": titulo,
+                        "categoria": categoria,
+                        "conteudo": conteudo_limpo,
+                    }
+                    if termo:
+                        alvo = " ".join(str(v or "") for v in item.values()).lower()
+                        if termo not in alvo:
+                            continue
+                    precedentes.append(item)
+
+    return {
+        "fonte": "contratos_texto_e_rag",
+        "total_contratos": len(contratos),
+        "total_precedentes_rag": len(precedentes),
+        "contratos_nao_estruturados": contratos,
+        "precedentes_rag": precedentes,
+    }
+
 
 if __name__ == "__main__":
     import uvicorn

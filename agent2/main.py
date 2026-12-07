@@ -33,6 +33,7 @@ from seguranca import (
     sanitizar_payload_contrato,
     verificar_api_key,
 )
+from tools import consultar_base_regras_negocio_fn
 
 app = FastAPI(
     title="Agente 2 - Serviço REST de Conformidade e Risco Contratual",
@@ -182,6 +183,21 @@ def get_status(task_id: str):
         data=info["data"],
         error=info["error"]
     )
+
+
+@app.get(
+    "/politica",
+    dependencies=[Depends(verificar_api_key)],
+    tags=["Governança"],
+    summary="Consulta a política corporativa vigente de compliance contratual (somente leitura)",
+)
+def obter_politica_compliance() -> Dict[str, Any]:
+    """Retorna os limites vigentes da política `POL-COMPLIANCE-2026-V2`."""
+    return {
+        "fonte": "POL-COMPLIANCE-2026-V2",
+        "politica": consultar_base_regras_negocio_fn(),
+    }
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -81,7 +81,7 @@ def criar_modelo_llm() -> OpenAIChatCompletionsModel:
     api_key = os.getenv("OPENAI_API_KEY")
     base_url = os.getenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
     model_name = os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free")
-    client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=25.0, max_retries=1)
+    client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=15.0, max_retries=0)
     return OpenAIChatCompletionsModel(model=model_name, openai_client=client)
 
 def criar_agente_auditor() -> Agent:
@@ -99,7 +99,7 @@ def criar_agente_auditor() -> Agent:
 _LOCK_RUNNER = threading.Lock()
 
 
-async def _executar_runner_com_timeout(agente: Agent, prompt: str, timeout_s: float = 55.0):
+async def _executar_runner_com_timeout(agente: Agent, prompt: str, timeout_s: float = 22.0):
     """Executa Runner.run sob timeout rígido em loop assíncrono isolado por chamada."""
     return await asyncio.wait_for(Runner.run(agente, prompt, max_turns=4), timeout=timeout_s)
 
@@ -206,7 +206,7 @@ def avaliar_conformidade_contrato(dados_contrato: Dict[str, Any]) -> RelatorioCo
 
     try:
         with _LOCK_RUNNER:
-            resultado = asyncio.run(_executar_runner_com_timeout(agente, prompt_usuario, timeout_s=55.0))
+            resultado = asyncio.run(_executar_runner_com_timeout(agente, prompt_usuario, timeout_s=22.0))
         bruto: RelatorioAuditoriaBrutoLLM = resultado.final_output
         recoms_filtradas = filtrar_recomendacoes_seguras(bruto.recomendacoes_mitigacao)
         # Preserva parecer_executivo_markdown do LLM apenas quando suas métricas coincidem com a política;

@@ -1,5 +1,5 @@
 {
-  "gerado_em_utc": "2026-11-21T22:44:26.180416+00:00",
+  "gerado_em_utc": "2026-12-06T22:45:48.277275+00:00",
   "etapa": "TP5 - Operacionalizacao n8n e Testes Regressivos",
   "total_cenarios": 4,
   "total_aprovados": 4,
@@ -21,8 +21,8 @@
       "output_obtido": {
         "http_status": 200,
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
-        "n8n_execution_id": 29,
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+        "n8n_execution_id": 500,
+        "modo_governanca": "llm_ai_agent_n8n",
         "valor_total_brl": 120000,
         "data_inicio_iso": "2026-01-15",
         "situacao_cadastral": "ATIVA",
@@ -51,8 +51,8 @@
       "output_obtido": {
         "http_status": 200,
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
-        "n8n_execution_id": 30,
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+        "n8n_execution_id": 504,
+        "modo_governanca": "llm_ai_agent_n8n",
         "valor_total_brl": 60000,
         "data_inicio_iso": "2026-03-01",
         "situacao_cadastral": "ATIVA",
@@ -80,8 +80,8 @@
       "output_obtido": {
         "http_status": 200,
         "status_pipeline": "FINALIZADO_COM_SUCESSO",
-        "n8n_execution_id": 31,
-        "modo_governanca": "fallback_deterministico_por_indisponibilidade_llm",
+        "n8n_execution_id": 505,
+        "modo_governanca": "llm_ai_agent_n8n",
         "valor_total_brl": 240000,
         "data_inicio_iso": "2026-06-01",
         "situacao_cadastral": "SUSPENSA",
@@ -108,9 +108,9 @@
       },
       "output_obtido": {
         "http_status_webhook": 500,
-        "orquestrador_execution_id": 32,
+        "orquestrador_execution_id": 506,
         "orquestrador_status": "error",
-        "error_workflow_execution_id": 33,
+        "error_workflow_execution_id": 507,
         "error_workflow_mode": "error",
         "error_workflow_status": "success",
         "alerta_recebido": {
@@ -122,12 +122,12 @@
           "origem_classificada": "AGENTE_2_CONFORMIDADE",
           "workflow_id": "wfOrqTp5Contratos01",
           "workflow_nome": "TP5 - Orquestrador Multi-Agentes Producao",
-          "execution_id_origem": "32",
+          "execution_id_origem": "506",
           "execution_mode": "webhook",
           "ultimo_no_executado": "Agente 2: Submeter POST /run",
           "mensagem_erro_sanitizada": "The service refused the connection - perhaps it is offline",
           "acao_recomendada": "Verificar disponibilidade do Agente 2 (porta 8002 / logs FastAPI) antes de aprovar o contrato.",
-          "registrado_em": "2026-11-21T22:44:24.884Z"
+          "registrado_em": "2026-12-06T22:45:46.960Z"
         }
       },
       "status": "PASS"
